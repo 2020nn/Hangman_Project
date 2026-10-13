@@ -14,7 +14,7 @@ Given a single port call record, find the same vessel's `vessel_id` in the stand
 |---|---|---|---|
 | v1 | Organizer baseline (n-gram + RandomForest) | 0.429 | ~0.4 |
 | v2 | Hangul names: tonnage-window candidates + phonetic-key matching | 0.909 | (pending) |
-| v3 | Hangul names: phonetic rule fixes + flag/type + LightGBM ranker | **0.964** | (pending) |
+| v3 | Hangul names: phonetic rule fixes + flag/type + LightGBM ranker | **0.964** | **~0.95** |
 
 See [docs/VERSIONS.en.md](docs/VERSIONS.en.md) for details.
 

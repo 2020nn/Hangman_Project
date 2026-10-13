@@ -206,4 +206,4 @@ Rules:
 |---|---|---|---|---|---|
 | v1 | 10-12 | `dacon/baseline_submit.zip` | Organizer baseline as-is | 0.429 / 0.522 | ~0.4 |
 | v2 | 10-12 | `v2/submit_v2.zip` | Hangul names: ±6% tonnage candidates + phonetic-key matching. Non-Hangul: baseline RF | 0.909 / 0.936 | (pending) |
-| v3 | 10-13 | `v3/submit_v3.zip` | Hangul names: phonetic rule fixes + flag/type + LightGBM ranker (31 features). Non-Hangul: baseline RF | 0.964 / 0.986 | (pending) |
+| v3 | 10-13 | `v3/submit_v3.zip` | Hangul names: phonetic rule fixes + flag/type + LightGBM ranker (31 features). Non-Hangul: baseline RF | 0.964 / 0.986 | **~0.95** |

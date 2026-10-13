@@ -202,9 +202,14 @@ Fixing the causes found in the v2 error analysis will resolve most errors.
 - The model trained locally and the one trained from a clean folder (Colab conditions) are **byte-identical** → reproducible.
 - The Hangul training data has 1,191 rows but only **382 unique vessels**, so accuracy varies a lot between folds (92–100%).
 
-**Leaderboard**: (pending)
+**Leaderboard**: **~0.95** (2026-10-13)
 
-**What this submission will confirm**
+**What became certain**
+- About 0.01 from the local group score (0.964) → **local validation keeps predicting the leaderboard well.**
+- Had the test set contained many Hangul records without tonnage, the score would have dropped much further → that risk looks small.
+- Most of the remaining headroom is in Hangul (1 percentage point of Hangul = 0.007).
+
+**Criteria set before submitting**
 - If it comes in near the group local score (0.964): learned ranking also works on the test set.
 - If it beats v2 but is well below 0.964: the test set has Hangul records without tonnage or with different spellings. → Prioritize the fallback in v4.
 
