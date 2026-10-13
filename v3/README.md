@@ -1,12 +1,19 @@
-# v2 (planned / 작업 예정)
+# v3 — Hangul LightGBM ranker / 한글 LightGBM 랭커
 
-Based on the v1 error analysis. See [docs/VERSIONS.en.md](../docs/VERSIONS.en.md).
-v1 오답 분석을 바탕으로 정했다. [docs/VERSIONS.md](../docs/VERSIONS.md) 참고.
+Details: [docs/VERSIONS.en.md](../docs/VERSIONS.en.md) · 자세한 내용: [docs/VERSIONS.md](../docs/VERSIONS.md)
 
-Scope / 범위:
-1. Fix phonetic rule bugs: NG and GH across syllable boundaries, soft G before e/i
-   발음 규칙 버그 수정: 음절 경계의 NG와 GH, e/i 앞의 G
-2. Bonus for an exact tonnage match
-   톤수 정확 일치 보너스
-3. Add out-of-window candidates whose phonetic key matches exactly
-   발음 키가 완전히 같으면 톤수 범위 밖이어도 후보에 추가
+| | Hangul accuracy (5-fold CV) / 한글 정확도 | Weighted score (group split) / 가중 점수 |
+|---|---|---|
+| v2 | 92.0% | 0.909 |
+| **v3** | **96.6%** | **0.964** |
+
+**Run locally / 로컬 실행**
+```bash
+.venv/bin/python v3/train.py --data dacon/data --out v3/submit/model   # CV + train / 교차검증 + 학습
+.venv/bin/python v3/experiments/eval_v3.py                             # end-to-end check / 전체 검증
+```
+
+**Run on Colab / Colab 실행**: open `colab_v3.ipynb`, upload `dacon/open.zip` and `colab_v3.zip`, run all cells.
+`colab_v3.ipynb`를 열고 `dacon/open.zip`과 `colab_v3.zip`을 업로드한 뒤 모든 셀을 실행한다.
+
+**Submit / 제출**: `submit_v3.zip`
