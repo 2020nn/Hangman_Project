@@ -215,12 +215,64 @@ Fixing the causes found in the v2 error analysis will resolve most errors.
 
 ---
 
+## v3 error analysis (2026-10-13)
+
+Script: `v3/experiments/analyze_errors.py`.
+- v3 is a trained model, so the analysis uses **out-of-fold predictions** from vessel-grouped 5-fold CV.
+- In other words, each row is predicted by a model that never saw its vessel.
+
+### Hangul: 41 errors out of 1,191 rows (96.6%), from 17 unique vessels
+
+**Where did the answer rank?**
+
+| Answer rank | Rows | Vessels |
+|---|---|---|
+| 2nd | 25 | 11 |
+| 3rd | 6 | 3 |
+| Not among candidates | 10 | 3 |
+
+**Key finding: the problem is the model, not missing information**
+- Of the 31 rows where the answer was a candidate but lost, **in 0 cases** was the answer's romanized similarity lower than the winner's.
+- In 17 rows the answer was **equal or better on both** consonant and romanized similarity, and still lost.
+  - Example: 포천 카렌 ↔ Fortune Karen. Consonant 0.83 vs 0.67, romanized 0.58 vs 0.09, flag 0.75 vs 0.03 — the answer leads on all of them, yet Sinar Agra ranked first.
+  - Examples: 신간 ↔ Singan (romanized 1.00 vs 0.56), 아르고스 레이 ↔ Argus Ray (flag 0.85 vs 0.01), 그랜드 에이스11 ↔ Grand Ace 11 (digit match).
+- Cause: the ranker **leans too heavily on the pre-score features (heuristic, heuristic_rank)**.
+  - The pre-score is a hand-made formula that does not include romanized similarity, flag or vessel type.
+  - With only 382 unique vessels in the training data, the model cannot correct this reliance.
+
+**What-if experiment (same 5-fold CV)**
+
+| Setting | Hangul accuracy |
+|---|---|
+| v3 as submitted | 96.6% |
+| **Drop the two pre-score features** | **97.8%** (+1.2 pp, about +0.009 on the metric) |
+| Monotone constraints only | 97.0% |
+| Drop features + monotone constraints | 97.7% |
+
+**Remaining error types**
+
+| Type | Example | Rows (vessels) | Fix |
+|---|---|---|---|
+| Ranker ignores a better answer | 포천 카렌, 신간, 아르고스 레이, 그랜드 에이스11 | ~17 rows | Drop the pre-score features (experiment above) |
+| Retrieval miss: Chinese pinyin | 제이에스 장인 ↔ JS **Jiangyin**, 치셍 ↔ **Chih Sheng** | 6 rows (2 vessels) | Add pinyin pronunciation rules (Jiang→장, Chih→치, Sheng→셍) |
+| Retrieval miss: transliteration | 아르페지오 ↔ Arpeggio | 4 rows (1 vessel) | Loanword rule (post-vocalic r read as '르') |
+| All features identical (inseparable) | 에버 얼라이언스 ↔ Ever **Alliance** / Ever **Reliance**, 마스그라치 ↔ Marsgracht / Maasgracht | 3 rows (2 vessels) | Better loanword romanization (vowels). Some are inherently ambiguous |
+| Similar names + tonnage gap | 글로비스 코러스 ↔ Glovis Chorus / Courage, 펭슈하이 ↔ Feng Xiu Hai / Feng Ze Hai | ~10 rows | Better vowel-aware similarity |
+
+### A small LLM is not needed for now
+- Why an LLM was considered: LLMs already know loanword and Chinese spellings, so they could solve transliterations the rules miss (아르페지오 ↔ Arpeggio).
+- The analysis shows there are only **3 such vessels, 10 rows (0.8% of Hangul)**.
+- Most errors can be fixed by adjusting the model's features.
+- An LLM is costly: several GB of weights in the zip, GPU inference time to manage, and harder reproducibility checks.
+- → **Dropped from the priority list.** Revisit only if transliteration errors remain after the other fixes.
+
+---
+
 ## v4 — (planned)
 
-| Candidate | Content |
-|---|---|
-| Fallback for missing tonnage | Better full-catalog name search, filter candidates by flag and vessel type |
-| Learned transliteration | Learn character correspondences from Hangul ↔ English pairs in train, or rerank top candidates with a small LLM |
-| Non-Hangul | Tonnage window + edit similarity retrieval (typo tolerance) |
-
-To be decided after the v3 leaderboard score and a v3 error analysis.
+| Order | Content | Expected impact |
+|---|---|---|
+| 1 | Drop the pre-score features from the ranker | Hangul +1.2 pp (confirmed by CV) |
+| 2 | Add Chinese pinyin pronunciation rules (retrieval) | 6 rows |
+| 3 | Loanword-aware romanization (better vowel-aware similarity) | Some ties and near-identical names |
+| 4 | Better non-Hangul retrieval (tonnage window + edit similarity) | Up to +0.004 on the metric |
