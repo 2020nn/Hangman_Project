@@ -1,0 +1,95 @@
+# 선박 정보 매칭 — DACON 항만 문제해결 AI 기술 공모전
+
+> English version: [README.en.md](README.en.md)
+
+항만 입출항 기록 한 행을 보고, 표준 선박 제원 카탈로그(78,595척)에서 같은 선박의 `vessel_id`를 찾는 모델이다.
+
+- 대회: https://dacon.io/competitions/official/236771
+- 평가: `0.7 × 한글 선명 정확도 + 0.3 × 비한글 선명 정확도`
+- 제출 마감: **2026-11-01**
+
+## 현재 상태
+
+| 버전 | 방법 | 로컬 점수 (처음 보는 선박) | 리더보드 |
+|---|---|---|---|
+| v0 | 주최 측 베이스라인 (n-gram + RandomForest) | 0.429 | 약 0.4 |
+| v1 | 한글 선명: 톤수 범위 후보 + 발음 키 매칭 | 0.909 | (대기) |
+
+자세한 내용은 [docs/VERSIONS.md](docs/VERSIONS.md) 참고.
+
+## 폴더 구조
+
+```
+open_data/
+├── README.md / README.en.md     프로젝트 소개 (한국어 / 영어)
+├── CLAUDE.md                    Claude Code 작업 지침
+├── docs/
+│   ├── COMPETITION.md / .en.md  대회 규칙, 평가, 서버 환경, 일정, 데이터 분석, 제출 기록
+│   └── VERSIONS.md / .en.md     버전별 가설, 변경점, 결과, 확인된 사실
+├── dacon/                       DACON에서 받은 파일 (원본 그대로)
+│   ├── data/                    대회 데이터 (저장소에는 없음, 재배포 금지 규칙)
+│   ├── open.zip                 대회 데이터 원본 압축 파일 (저장소에는 없음)
+│   ├── baseline_submit/         v0: 주최 측 베이스라인 코드
+│   └── baseline_submit.zip      v0 제출 파일
+├── v1/                          버전 1: 한글 발음 키 매칭
+│   ├── submit/                  제출 코드
+│   │   ├── script.py                추론 진입점
+│   │   ├── requirements.txt
+│   │   └── model/
+│   │       ├── baseline_lib.py      베이스라인 후보 검색과 피처 (비한글 선명용)
+│   │       ├── rf.pkl               베이스라인 RandomForest
+│   │       ├── phonetic.py          한글과 영문을 공통 자음 골격으로 변환
+│   │       └── hangul_matcher.py    한글 선명 매칭 (톤수 범위 + 발음 유사도)
+│   ├── submit_v1.zip            v1 제출 파일
+│   └── experiments/             로컬 검증 스크립트
+│       ├── eval_baseline.py         v0 검증
+│       └── eval_v1.py               v1 검증 + 행 독립성 테스트
+└── v2/                          버전 2 (작업 예정)
+```
+
+데이터는 DACON 대회 페이지에서 받아 `dacon/data/`에 `train.csv`, `vessel_catalog.csv`, `sample_submission.csv`로 둔다.
+
+## 환경 설정
+
+평가 서버와 같은 버전을 맞춘다 (Python 3.11, [uv](https://docs.astral.sh/uv/) 사용).
+
+```bash
+uv venv --python 3.11 .venv
+uv pip install --python .venv/bin/python \
+  pandas==2.0.3 numpy==1.26.4 scipy==1.15.3 scikit-learn==1.5.2 joblib==1.5.2 \
+  threadpoolctl==3.7.0 lightgbm==4.6.0 rapidfuzz==3.14.3 Unidecode==1.4.0
+```
+
+## 로컬 검증
+
+```bash
+.venv/bin/python v1/experiments/eval_v1.py
+```
+
+- 학습 데이터의 20%를 떼어 채점한다. 분할 방식은 두 가지다.
+  - `random`: 행을 무작위로 뗀다.
+  - `group`: 선박 단위로 뗀다.
+- **리더보드는 group 점수와 비슷하게 나온다.** 개선 여부는 group 점수로 판단한다.
+- 행 독립성 테스트도 함께 실행한다. 순서를 섞거나 한 행씩 실행해도 예측이 같아야 한다 (대회 규칙).
+
+## 제출 방법
+
+1. 새 버전 폴더 `vN/`을 만들고 제출 코드는 `vN/submit/`에 둔다. **이미 제출한 버전은 수정하지 않는다.**
+2. zip 최상위에 `script.py`, `requirements.txt`, `model/`만 들어가게 압축한다.
+   ```bash
+   cd vN/submit && zip -qr ../submit_vN.zip script.py requirements.txt model -x '*__pycache__*' '*.DS_Store'
+   ```
+3. 제출 전에 리허설한다.
+   - 빈 폴더에 zip을 풀고 `data/test.csv`, `data/vessel_catalog.csv`를 넣는다.
+   - `python script.py`를 실행해 `output/submission.csv`가 생성되는지 확인한다.
+   - 실행 오류가 나면 제출 1회가 차감되니 반드시 리허설한다.
+4. DACON에 제출한 뒤, [docs/COMPETITION.md](docs/COMPETITION.md)의 "제출 버전 관리" 표와 [docs/VERSIONS.md](docs/VERSIONS.md)를 갱신한다.
+
+## 꼭 지켜야 할 규칙 (요약)
+
+- 데이터는 `train.csv`와 `vessel_catalog.csv`만 쓴다. 외부 선박 데이터와 매핑표는 금지다.
+- 테스트의 각 행은 그 행의 값과 공식 데이터만으로 예측한다. 다른 테스트 행의 통계는 쓸 수 없다.
+- 추론 중에는 인터넷이 없다. 필요한 가중치는 `model/`에 넣는다.
+- 하루 3회 제출, 추론 20분 제한.
+
+전체 규칙은 [docs/COMPETITION.md](docs/COMPETITION.md) 참고.

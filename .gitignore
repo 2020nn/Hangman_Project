@@ -1,0 +1,11 @@
+# Competition data: redistribution is not allowed by the competition rules
+dacon/data/
+dacon/open.zip
+*.csv
+
+# Local environment and generated files
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+output/
