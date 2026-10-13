@@ -157,7 +157,7 @@ torch 2.7.1+cu128, pandas 2.0.3, numpy 1.26.4, scipy 1.15.3, scikit-learn 1.5.2,
 
 ## 10. Experiment log
 
-Local environment: `.venv` (Python 3.11, same package versions as the server, created with uv). Validation script: `v1/experiments/eval_baseline.py`.
+Local environment: `.venv` (Python 3.11, same package versions as the server, created with uv). Validation script: `v2/experiments/eval_baseline.py`.
 
 | Date | Experiment | Split | Hangul acc. | Non-Hangul acc. | **Weighted acc.** | Hangul recall | Non-Hangul recall |
 |---|---|---|---|---|---|---|---|
@@ -170,21 +170,21 @@ Local environment: `.venv` (Python 3.11, same package versions as the server, cr
   - Non-Hangul is nearly solved (around 98%).
   - **For Hangul, even the share of rows whose answer is among the candidates is low (62–66%).** Fixing Hangul matching in candidate retrieval is the top priority.
 
-### Leaderboard and v1 (2026-10-12)
+### Leaderboard and v2 (2026-10-12)
 
 | Date | Experiment | Split | Hangul acc. | Non-Hangul acc. | **Weighted acc.** | Leaderboard |
 |---|---|---|---|---|---|---|
 | 10-12 | Baseline submitted as-is | — | — | — | — | **~0.4** |
-| 10-12 | v1: phonetic-key matching for Hangul, RF for non-Hangul | random 20% | 0.915 | 0.984 | **0.936** | not submitted |
-| 10-12 | v1: phonetic-key matching for Hangul, RF for non-Hangul | group 20% | 0.875 | 0.988 | **0.909** | not submitted |
+| 10-12 | v2: phonetic-key matching for Hangul, RF for non-Hangul | random 20% | 0.915 | 0.984 | **0.936** | not submitted |
+| 10-12 | v2: phonetic-key matching for Hangul, RF for non-Hangul | group 20% | 0.875 | 0.988 | **0.909** | not submitted |
 
 - The leaderboard score of ~0.4 is close to the group-split score (0.429) → **the test set is likely made up mostly of vessels not seen in training**.
 - Hangul records:
   - 0% missing tonnage
   - The answer's tonnage is always within ±5% (exact match in 71.5% of rows)
   - → Taking candidates within a tonnage window (6%, relative to the larger value) captures the answer in 99.3% of rows.
-- v1 components:
-  - `v1/submit/model/phonetic.py`: maps Hangul and English to a shared consonant skeleton (ㄱ/ㅋ↔K, ㄹ↔L/R, drop post-vocalic r, initialisms TY↔티와이, 제N↔No. N, drop trailing '호')
+- v2 components:
+  - `v2/submit/model/phonetic.py`: maps Hangul and English to a shared consonant skeleton (ㄱ/ㅋ↔K, ㄹ↔L/R, drop post-vocalic r, initialisms TY↔티와이, 제N↔No. N, drop trailing '호')
   - `hangul_matcher.py`: edit similarity of consonant skeletons + 0.3 digit-match bonus − 0.5 × tonnage gap
 - Passed the row-independence test (shuffled order, 50 single-row runs). Rehearsal: 3,000 rows in 3.7 seconds.
 - Remaining Hangul error types:
@@ -199,10 +199,11 @@ Rules:
 - Create a `vN/` folder for each version: submission code in `vN/submit/`, the submission file as `vN/submit_vN.zip`, validation scripts in `vN/experiments/`.
 - **Never modify** the folder or zip of a version that has been submitted. Make a new version for any change.
 - Add a row to the table below for every submission and fill in the leaderboard score when it is available.
-- v0 is the organizer baseline (`dacon/baseline_submit.zip`, kept unchanged).
+- v1 is the organizer baseline (`dacon/baseline_submit.zip`, kept unchanged).
 - Strategy, hypotheses and findings for each version are recorded in [VERSIONS.en.md](VERSIONS.en.md).
 
 | Version | Date | File | Changes | Local score (group / random) | Leaderboard |
 |---|---|---|---|---|---|
-| v0 | 10-12 | `dacon/baseline_submit.zip` | Organizer baseline as-is | 0.429 / 0.522 | ~0.4 |
-| v1 | 10-12 | `v1/submit_v1.zip` | Hangul names: ±6% tonnage candidates + phonetic-key matching. Non-Hangul: baseline RF | 0.909 / 0.936 | (pending) |
+| v1 | 10-12 | `dacon/baseline_submit.zip` | Organizer baseline as-is | 0.429 / 0.522 | ~0.4 |
+| v2 | 10-12 | `v2/submit_v2.zip` | Hangul names: ±6% tonnage candidates + phonetic-key matching. Non-Hangul: baseline RF | 0.909 / 0.936 | (pending) |
+| v3 | 10-13 | `v3/submit_v3.zip` | Hangul names: phonetic rule fixes + flag/type + LightGBM ranker (31 features). Non-Hangul: baseline RF | 0.964 / 0.986 | (pending) |

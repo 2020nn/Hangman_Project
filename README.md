@@ -12,8 +12,9 @@
 
 | 버전 | 방법 | 로컬 점수 (처음 보는 선박) | 리더보드 |
 |---|---|---|---|
-| v0 | 주최 측 베이스라인 (n-gram + RandomForest) | 0.429 | 약 0.4 |
-| v1 | 한글 선명: 톤수 범위 후보 + 발음 키 매칭 | 0.909 | (대기) |
+| v1 | 주최 측 베이스라인 (n-gram + RandomForest) | 0.429 | 약 0.4 |
+| v2 | 한글 선명: 톤수 범위 후보 + 발음 키 매칭 | 0.909 | (대기) |
+| v3 | 한글 선명: 발음 규칙 수정 + 국적·선종 + LightGBM 랭커 | **0.964** | (대기) |
 
 자세한 내용은 [docs/VERSIONS.md](docs/VERSIONS.md) 참고.
 
@@ -29,22 +30,30 @@ open_data/
 ├── dacon/                       DACON에서 받은 파일 (원본 그대로)
 │   ├── data/                    대회 데이터 (저장소에는 없음, 재배포 금지 규칙)
 │   ├── open.zip                 대회 데이터 원본 압축 파일 (저장소에는 없음)
-│   ├── baseline_submit/         v0: 주최 측 베이스라인 코드
-│   └── baseline_submit.zip      v0 제출 파일
-├── v1/                          버전 1: 한글 발음 키 매칭
-│   ├── submit/                  제출 코드
-│   │   ├── script.py                추론 진입점
-│   │   ├── requirements.txt
-│   │   └── model/
-│   │       ├── baseline_lib.py      베이스라인 후보 검색과 피처 (비한글 선명용)
-│   │       ├── rf.pkl               베이스라인 RandomForest
-│   │       ├── phonetic.py          한글과 영문을 공통 자음 골격으로 변환
-│   │       └── hangul_matcher.py    한글 선명 매칭 (톤수 범위 + 발음 유사도)
-│   ├── submit_v1.zip            v1 제출 파일
-│   └── experiments/             로컬 검증 스크립트
-│       ├── eval_baseline.py         v0 검증
-│       └── eval_v1.py               v1 검증 + 행 독립성 테스트
-└── v2/                          버전 2 (작업 예정)
+│   ├── baseline_submit/         v1: 주최 측 베이스라인 코드
+│   └── baseline_submit.zip      v1 제출 파일
+├── v2/                          버전 2: 한글 발음 키 매칭 (규칙 기반)
+│   ├── submit/                  제출 코드 (script.py, requirements.txt, model/)
+│   │   └── model/                   baseline_lib.py, rf.pkl, phonetic.py, hangul_matcher.py
+│   ├── submit_v2.zip            v2 제출 파일
+│   └── experiments/             eval_baseline.py (v1 검증), eval_v2.py, analyze_errors.py (오답 분석)
+└── v3/                          버전 3: 한글 LightGBM 랭커
+    ├── train.py                 교차검증 + 최종 모델 학습
+    ├── colab_v3.ipynb           Colab에서 학습, 검증, 제출 파일 생성
+    ├── colab_v3.zip             Colab에 업로드할 코드 묶음
+    ├── submit/                  제출 코드
+    │   ├── script.py                추론 진입점
+    │   ├── requirements.txt
+    │   └── model/
+    │       ├── baseline_lib.py      베이스라인 후보 검색과 피처 (비한글 선명용)
+    │       ├── rf.pkl               베이스라인 RandomForest
+    │       ├── phonetic.py          발음 자음 골격 변환 (v3 버그 수정판)
+    │       ├── hangul_ranker.py     한글 후보 생성 + 피처 31개 + 랭커 추론
+    │       ├── hangul_ranker.txt    학습된 LightGBM 랭커
+    │       └── hangul_tables.json   train에서 학습한 국적·선종 대응표
+    ├── submit_v3.zip            v3 제출 파일
+    └── experiments/
+        └── eval_v3.py               v3 전체 검증 + 행 독립성 테스트
 ```
 
 데이터는 DACON 대회 페이지에서 받아 `dacon/data/`에 `train.csv`, `vessel_catalog.csv`, `sample_submission.csv`로 둔다.
@@ -60,10 +69,19 @@ uv pip install --python .venv/bin/python \
   threadpoolctl==3.7.0 lightgbm==4.6.0 rapidfuzz==3.14.3 Unidecode==1.4.0
 ```
 
+macOS에서 LightGBM이 `libomp.dylib`를 찾지 못하면, scikit-learn에 들어 있는 libomp를 연결한다 (Colab과 평가 서버에서는 필요 없음).
+
+```bash
+export DYLD_FALLBACK_LIBRARY_PATH=$PWD/.venv/lib/python3.11/site-packages/sklearn/.dylibs
+```
+
+Colab에서 돌리려면 `v3/colab_v3.ipynb`를 열고 `dacon/open.zip`과 `v3/colab_v3.zip`을 업로드한다.
+
 ## 로컬 검증
 
 ```bash
-.venv/bin/python v1/experiments/eval_v1.py
+.venv/bin/python v3/train.py --data dacon/data --out v3/submit/model   # 학습
+.venv/bin/python v3/experiments/eval_v3.py                                    # 검증
 ```
 
 - 학습 데이터의 20%를 떼어 채점한다. 분할 방식은 두 가지다.

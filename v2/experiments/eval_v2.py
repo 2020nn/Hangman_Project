@@ -1,4 +1,4 @@
-"""Validate v1 (Hangul phonetic matcher + RF baseline) and check row independence."""
+"""Validate v2 (Hangul phonetic matcher + RF baseline) and check row independence."""
 
 from pathlib import Path
 import sys
@@ -10,7 +10,7 @@ from sklearn.ensemble import RandomForestClassifier
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "dacon" / "data"
-sys.path.insert(0, str(ROOT / "v1" / "submit" / "model"))
+sys.path.insert(0, str(ROOT / "v2" / "submit" / "model"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from baseline_lib import (  # noqa: E402
     CatalogIndex, is_hangul_name, local_weighted_accuracy, make_training_pairs, predict_ids,

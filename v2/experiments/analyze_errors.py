@@ -1,4 +1,4 @@
-"""Error analysis for v1.
+"""Error analysis for v2 (phonetic-key matcher).
 
 Hangul rows: the matcher has no learned parameters, so all Hangul rows in train
 are analysed. For each row we record where the answer ranks, why it lost, and
@@ -20,7 +20,7 @@ from sklearn.ensemble import RandomForestClassifier
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "dacon" / "data"
-sys.path.insert(0, str(ROOT / "v1" / "submit" / "model"))
+sys.path.insert(0, str(ROOT / "v2" / "submit" / "model"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from baseline_lib import CatalogIndex, is_hangul_name, make_training_pairs, predict_ids  # noqa: E402
 from eval_baseline import SEED, split  # noqa: E402
@@ -113,7 +113,7 @@ def main() -> None:
     out = wrong[["vessel_name", "query_key", "true_name", "pred_name", "rank", "n_candidates",
                  "true_sim", "pred_sim", "true_gap", "pred_gap", "flag_name", "true_flag_name",
                  "pred_flag_name", "vessel_type", "true_vessel_type", "pred_vessel_type"]]
-    out.to_csv(Path(__file__).with_name("v1_hangul_errors.csv"), index=False, encoding="utf-8-sig")
+    out.to_csv(Path(__file__).with_name("v2_hangul_errors.csv"), index=False, encoding="utf-8-sig")
 
     # ---------------- Missing tonnage stress test ----------------
     print("\n=== Stress test: Hangul rows with tonnage removed")

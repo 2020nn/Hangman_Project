@@ -12,8 +12,9 @@ Given a single port call record, find the same vessel's `vessel_id` in the stand
 
 | Version | Method | Local score (unseen vessels) | Leaderboard |
 |---|---|---|---|
-| v0 | Organizer baseline (n-gram + RandomForest) | 0.429 | ~0.4 |
-| v1 | Hangul names: tonnage-window candidates + phonetic-key matching | 0.909 | (pending) |
+| v1 | Organizer baseline (n-gram + RandomForest) | 0.429 | ~0.4 |
+| v2 | Hangul names: tonnage-window candidates + phonetic-key matching | 0.909 | (pending) |
+| v3 | Hangul names: phonetic rule fixes + flag/type + LightGBM ranker | **0.964** | (pending) |
 
 See [docs/VERSIONS.en.md](docs/VERSIONS.en.md) for details.
 
@@ -29,22 +30,30 @@ open_data/
 ├── dacon/                       Files provided by DACON (kept unchanged)
 │   ├── data/                    Competition data (not in the repo; redistribution is not allowed)
 │   ├── open.zip                 Original data archive (not in the repo)
-│   ├── baseline_submit/         v0: organizer baseline code
-│   └── baseline_submit.zip      v0 submission file
-├── v1/                          Version 1: Hangul phonetic-key matching
-│   ├── submit/                  Submission code
-│   │   ├── script.py                Inference entry point
-│   │   ├── requirements.txt
-│   │   └── model/
-│   │       ├── baseline_lib.py      Baseline candidate retrieval and features (non-Hangul names)
-│   │       ├── rf.pkl               Baseline RandomForest
-│   │       ├── phonetic.py          Maps Hangul and English names to a shared consonant skeleton
-│   │       └── hangul_matcher.py    Hangul name matcher (tonnage window + phonetic similarity)
-│   ├── submit_v1.zip            v1 submission file
-│   └── experiments/             Local validation scripts
-│       ├── eval_baseline.py         v0 validation
-│       └── eval_v1.py               v1 validation + row-independence test
-└── v2/                          Version 2 (planned)
+│   ├── baseline_submit/         v1: organizer baseline code
+│   └── baseline_submit.zip      v1 submission file
+├── v2/                          Version 2: Hangul phonetic-key matching (rule based)
+│   ├── submit/                  Submission code (script.py, requirements.txt, model/)
+│   │   └── model/                   baseline_lib.py, rf.pkl, phonetic.py, hangul_matcher.py
+│   ├── submit_v2.zip            v2 submission file
+│   └── experiments/             eval_baseline.py (v1 validation), eval_v2.py, analyze_errors.py (error analysis)
+└── v3/                          Version 3: Hangul LightGBM ranker
+    ├── train.py                 Cross-validation + final model training
+    ├── colab_v3.ipynb           Train, validate and build the submission in Colab
+    ├── colab_v3.zip             Code bundle to upload to Colab
+    ├── submit/                  Submission code
+    │   ├── script.py                Inference entry point
+    │   ├── requirements.txt
+    │   └── model/
+    │       ├── baseline_lib.py      Baseline candidate retrieval and features (non-Hangul names)
+    │       ├── rf.pkl               Baseline RandomForest
+    │       ├── phonetic.py          Phonetic consonant-skeleton keys (v3 bug fixes)
+    │       ├── hangul_ranker.py     Hangul candidate generation + 31 features + ranker inference
+    │       ├── hangul_ranker.txt    Trained LightGBM ranker
+    │       └── hangul_tables.json   Flag and vessel-type mapping tables learned from train
+    ├── submit_v3.zip            v3 submission file
+    └── experiments/
+        └── eval_v3.py               v3 end-to-end validation + row-independence test
 ```
 
 Download the data from the DACON competition page and place `train.csv`, `vessel_catalog.csv` and `sample_submission.csv` in `dacon/data/`.
@@ -60,10 +69,19 @@ uv pip install --python .venv/bin/python \
   threadpoolctl==3.7.0 lightgbm==4.6.0 rapidfuzz==3.14.3 Unidecode==1.4.0
 ```
 
+On macOS, if LightGBM cannot find `libomp.dylib`, point it to the copy bundled with scikit-learn (not needed on Colab or the evaluation server).
+
+```bash
+export DYLD_FALLBACK_LIBRARY_PATH=$PWD/.venv/lib/python3.11/site-packages/sklearn/.dylibs
+```
+
+To run on Colab, open `v3/colab_v3.ipynb` and upload `dacon/open.zip` and `v3/colab_v3.zip`.
+
 ## Local validation
 
 ```bash
-.venv/bin/python v1/experiments/eval_v1.py
+.venv/bin/python v3/train.py --data dacon/data --out v3/submit/model   # train
+.venv/bin/python v3/experiments/eval_v3.py                                    # validate
 ```
 
 - Holds out 20% of the training data and scores it, using two split schemes:

@@ -29,7 +29,7 @@ Hold out 20% of the training data and score it as if it were the test set. Since
 
 ---
 
-## v0 — Organizer baseline (`dacon/baseline_submit.zip`)
+## v1 — Organizer baseline (`dacon/baseline_submit.zip`)
 
 **Purpose**
 This was not a submission meant to raise the score; it was meant to **get a reference point and information**. The code is the organizer's baseline, unchanged. The score was not deliberately low; it measured the starting point before any fixes.
@@ -57,7 +57,7 @@ This was not a submission meant to raise the score; it was meant to **get a refe
 
 ---
 
-## v1 — Hangul phonetic-key matching (`v1/submit_v1.zip`)
+## v2 — Hangul phonetic-key matching (`v2/submit_v2.zip`)
 
 **Hypotheses**
 1. Hangul vessel names are **English names written as they sound** (모닝쿠리어 = Morning Courier). Comparing by pronunciation should match them.
@@ -68,9 +68,9 @@ This was not a submission meant to raise the score; it was meant to **get a refe
 - The answer's tonnage is always within ±5%, and matches exactly in 71.5% of rows.
 - We reviewed about 30 real Hangul ↔ English pairs. Most are loanword transliterations, with patterns for numbers (제7 ↔ No. 7), the "호" suffix and initialisms (티와이 ↔ TY).
 
-**What changed** (Hangul names only; non-Hangul is unchanged from v0)
+**What changed** (Hangul names only; non-Hangul is unchanged from v1)
 
-| Item | v0 | v1 |
+| Item | v1 | v2 |
 |---|---|---|
 | Candidate retrieval | 40 candidates by name n-grams and tonnage | **All vessels within 6% tonnage gap** (answer included: 62% → 99.3%) |
 | Name comparison | Raw Hangul characters compared by n-grams | Hangul and English both mapped to a **shared consonant skeleton**, compared by edit similarity |
@@ -104,9 +104,9 @@ This was not a submission meant to raise the score; it was meant to **get a refe
 
 ---
 
-## v1 error analysis (2026-10-13)
+## v2 error analysis (2026-10-13)
 
-Script: `v1/experiments/analyze_errors.py`.
+Script: `v2/experiments/analyze_errors.py`.
 - The Hangul matcher has no learned parameters, so all 1,191 Hangul rows were analysed.
 - Non-Hangul rows were analysed on the group-split holdout.
 
@@ -158,17 +158,64 @@ Script: `v1/experiments/analyze_errors.py`.
 ### Headroom
 - Hangul errors (8%) → up to **+0.056** overall (1 percentage point of Hangul = 0.007)
 - Non-Hangul errors (1.2%) → up to **+0.004**
-- → v2 stays **focused on Hangul**.
+- → v3 stays **focused on Hangul**.
 
 ---
 
-## v2 — (planned)
+## v3 — Hangul LightGBM ranker (`v3/submit_v3.zip`)
 
-The order below is based on the v1 error analysis. Each version is split so that it tests one hypothesis.
+**Hypothesis**
+Fixing the causes found in the v2 error analysis will resolve most errors.
+- Causes: rule bugs, exact tonnage match not rewarded, flag/type unused, ties
+- Approach: instead of a hand-set score, combine many signals with **weights learned from data**.
 
-| Version | Content | What it tests |
+**What changed** (Hangul names only; non-Hangul still uses the v1 RF)
+
+| Item | v2 | v3 |
 |---|---|---|
-| **v2** | Quick wins: fix rule bugs (NG, GH, soft G) + exact-tonnage bonus + add out-of-window candidates with identical keys | How much the leaderboard improves from rule fixes alone |
-| **v3** | Flag and vessel-type mapping tables (learned from train) + vowel key + **LightGBM ranker** combining the scores (learned weights instead of hand-set ones) | Whether learned ranking beats the hand-set score |
-| **v4** | Fallback for Hangul records without tonnage + better non-Hangul retrieval (tonnage window + edit similarity) | Shoring up the weak spots |
-| v5+ | Learned transliteration correspondences, ensembles, etc. (decided by the error analysis at that point) | |
+| Phonetic rules | NG/GH bugs across syllables, no soft G | Fixed (keys now match for 신간↔Singan, 장호↔Jangho, 코랄젬↔Coral Gem) |
+| Candidates | Within 6% tonnage | Within 6% tonnage + **vessels with an identical key** (even outside the window) → top 40 by a pre-score. Without tonnage: the 300 closest names in the whole catalog |
+| Score | Name similarity + 0.3 × digits − 0.5 × tonnage gap | **LightGBM ranker** (lambdarank), 31 features |
+| Features | — | Consonant-key similarity, 5 romanized (vowel-aware) similarities, digits, token counts, tonnage gap / exact match / rank, **flag agreement probability**, **vessel-type agreement probability**, pre-score and its rank |
+| Flag / type | Unused | "Korean value → English catalog value" probability tables learned from train (`hangul_tables.json`) |
+
+**Validation**
+- 5-fold cross-validation over Hangul rows, split **by vessel** so that no vessel appears in both training and validation.
+- The flag and vessel-type tables were rebuilt from each fold's training part only.
+
+**Local results**
+
+| | Hangul accuracy |
+|---|---|
+| v2 | 92.0% |
+| Rule fixes + exact-tonnage bonus (pre-score) | 94.3% |
+| **v3 LightGBM ranker (5-fold CV)** | **96.6%** |
+
+| Split | Hangul | Non-Hangul | Weighted score |
+|---|---|---|---|
+| group | 87.5% → **95.4%** | 98.8% | 0.909 → **0.964** |
+| random | 91.5% → **98.7%** | 98.4% | 0.936 → **0.986** |
+
+- Top features by gain: pre-score rank, pre-score, romanized edit similarity, **vessel-type agreement**, romanized token-sort similarity, tonnage rank, **flag agreement**
+- Hangul rows with tonnage removed: v2 42% → v3 **66%**. These rows were seen in training, so the number is optimistic.
+- Passed the row-independence test. Rehearsal: 3,000 rows in 5 seconds.
+- The model trained locally and the one trained from a clean folder (Colab conditions) are **byte-identical** → reproducible.
+- The Hangul training data has 1,191 rows but only **382 unique vessels**, so accuracy varies a lot between folds (92–100%).
+
+**Leaderboard**: (pending)
+
+**What this submission will confirm**
+- If it comes in near the group local score (0.964): learned ranking also works on the test set.
+- If it beats v2 but is well below 0.964: the test set has Hangul records without tonnage or with different spellings. → Prioritize the fallback in v4.
+
+---
+
+## v4 — (planned)
+
+| Candidate | Content |
+|---|---|
+| Fallback for missing tonnage | Better full-catalog name search, filter candidates by flag and vessel type |
+| Learned transliteration | Learn character correspondences from Hangul ↔ English pairs in train, or rerank top candidates with a small LLM |
+| Non-Hangul | Tonnage window + edit similarity retrieval (typo tolerance) |
+
+To be decided after the v3 leaderboard score and a v3 error analysis.
