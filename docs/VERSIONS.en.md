@@ -318,7 +318,40 @@ Script: `v3/experiments/analyze_errors.py`.
   - saves the resulting zip back to Drive.
 - Tested locally end to end, with every cell run in a fresh namespace and re-run.
 
-**Leaderboard**: (pending)
+**Leaderboard**: **~0.96** (2026-10-13), about 0.03 below the local 0.990.
+
+### Why local and leaderboard scores diverge
+
+| | Local (group) | Leaderboard | Gap |
+|---|---|---|---|
+| v1 | 0.429 | ~0.4 | ~0.03 |
+| v3 | 0.964 | ~0.95 | ~0.014 |
+| v4 | 0.990 | ~0.96 | ~0.03 |
+
+The v3 → v4 gain is +0.026 locally but about +0.01 on the leaderboard.
+
+**Cause 1: overfitting of rules written from the errors (confirmed)**
+- The v3/v4 phonetic rules (Catherine, Chorus, Jiangyin, ...) were written after looking at training-set errors.
+- Cross-validation splits model training, but cannot hide what a person saw while writing rules.
+- Keeping the v4 model but reverting the phonetic rules to the pre-analysis version (v2) drops CV from **99.3% to 96.8%**.
+  - About 2.5 pp of the local gain came from rules written from training errors.
+  - Only part of it carried over to the leaderboard.
+
+**Cause 2: the test set may contain more name types that are rare in train (estimated)**
+- The 382 Hangul vessels in train, by name type:
+  - English-style, 299 vessels: 99.3%
+  - Romanized Korean, 67 vessels: 100%
+  - **Chinese-style, 15 vessels: 96.4%**
+  - **Japanese-style (Maru): 1 vessel**
+- The 80 vessels that appear only once in train: 96.3%
+- Back-calculating from a leaderboard score of 0.96 with 98.8% non-Hangul accuracy gives a **test Hangul accuracy of about 94.8%**.
+  - That is below even the CV with pre-analysis rules (96.8%), which suggests harder names in the test set.
+- The number of Hangul test rows is unknown (about 290 rows / 100 vessels at the train ratio), so a few vessels can move the score noticeably.
+
+**Conclusion**
+- Adding more rules fitted to training errors has limited value.
+- We need **general transliteration ability** that works on unseen name patterns.
+- A **frozen validation set** that is never inspected while writing rules is needed to make local scores trustworthy again.
 
 **What this submission will confirm**
 - Whether the leaderboard improves over v3 (~0.95), and whether the gain is similar to the local gain (+0.026).
