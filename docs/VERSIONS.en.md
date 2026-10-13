@@ -268,11 +268,57 @@ Script: `v3/experiments/analyze_errors.py`.
 
 ---
 
-## v4 — (planned)
+## v4 — Ranker improvements (`v4/submit_v4.zip`)
 
-| Order | Content | Expected impact |
+**Hypothesis**: fix the causes found in the v3 error analysis.
+- The ranker leaning on the pre-score features
+- 3 vessels missed at retrieval because of Chinese pinyin and loanword spellings
+
+**What changed** (Hangul names only; non-Hangul still uses the v1 RF)
+
+| Item | v3 | v4 |
 |---|---|---|
-| 1 | Drop the pre-score features from the ranker | Hangul +1.2 pp (confirmed by CV) |
-| 2 | Add Chinese pinyin pronunciation rules (retrieval) | 6 rows |
-| 3 | Loanword-aware romanization (better vowel-aware similarity) | Some ties and near-identical names |
-| 4 | Better non-Hangul retrieval (tonnage window + edit similarity) | Up to +0.004 on the metric |
+| Pre-score (heuristic) | Used as ranker features | Used only to shortlist 40 candidates; **removed from features** |
+| Phonetic keys | Plain, spelled initialisms | + **keep-R key** (아르페지오 = Arpeggio)<br>+ **exception key** (TH→ㅅ: Catherine = 캐서린, CH→ㅋ: Chorus = 코러스, Chemical = 케미칼) |
+| Phonetic rules | — | **Chinese pinyin** (Jiangyin = 장인, Chih = 치, Xiu = 슈, Zh = ㅈ), soft G after GG (Arpeggio), H silent unless a vowel follows |
+| LightGBM | num_leaves 15 | **num_leaves 7** (simpler trees generalize better with little data) |
+
+**Tried and dropped**
+- A vowel-aware loanword key (vowel_sim). The model used it heavily, but it **lowered accuracy in all three** repeated CV runs (98.1% vs 98.8%), so it was removed.
+- Monotone constraints: almost no effect.
+
+**Validation**
+- In addition to the vessel-grouped 5-fold CV, the fold assignment was randomized three times.
+- A difference of 1–2 vessels (3–5 rows) can be chance, so **only changes that improved all three runs** were kept.
+
+**Local results**
+
+| | Hangul accuracy (5-fold CV) | Candidate recall |
+|---|---|---|
+| v3 | 96.6% | 99.2% |
+| Pre-score features removed | 97.8% | 99.2% |
+| + pinyin / keep-R rules, num_leaves 7 | 99.0% (mean of repeated CV) | **100%** |
+| **v4 (+ TH/CH exception key)** | **99.3%** | **100%** |
+
+| Split | Hangul | Non-Hangul | Weighted score |
+|---|---|---|---|
+| group | 95.4% → **99.1%** | 98.8% | 0.964 → **0.990** |
+| random | 98.7% → **99.6%** | 98.4% | 0.986 → **0.992** |
+
+- The group holdout happened to contain the three hardest vessels (모닝 캐서린, 글로비스 코러스, 마스그라치), which is why v3 and v4 (before the exception key) both scored 95.4%. After adding the exception key it reached 99.1%.
+- Remaining Hangul errors (CV): **8 rows, 6 vessels**, mostly cases where every signal is identical and cannot be separated in principle (Ever Alliance / Ever Reliance, Marsgracht / Maasgracht, Grand Ace 11 / Grand Ace1).
+- Hangul rows with tonnage removed: v3 66% → v4 **85.5%** (rows seen in training, so optimistic)
+- Passed the row-independence test. Rehearsal: 3,000 rows in 6 seconds.
+
+**Colab notebook improvements** (`v4/colab_v4.ipynb`)
+- The v3 notebook uploaded files through a file picker during the run. Picking two files from different folders was awkward, and re-running cells caused problems.
+- The v4 notebook instead:
+  - reads the zips from a **Google Drive folder** (`My Drive/dacon_vessel/`),
+  - imports its own modules and checks its own results in every cell,
+  - saves the resulting zip back to Drive.
+- Tested locally end to end, with every cell run in a fresh namespace and re-run.
+
+**Leaderboard**: (pending)
+
+**What this submission will confirm**
+- Whether the leaderboard improves over v3 (~0.95), and whether the gain is similar to the local gain (+0.026).

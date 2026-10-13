@@ -14,7 +14,8 @@ Given a single port call record, find the same vessel's `vessel_id` in the stand
 |---|---|---|---|
 | v1 | Organizer baseline (n-gram + RandomForest) | 0.429 | ~0.4 |
 | v2 | Hangul names: tonnage-window candidates + phonetic-key matching | 0.909 | (pending) |
-| v3 | Hangul names: phonetic rule fixes + flag/type + LightGBM ranker | **0.964** | **~0.95** |
+| v3 | Hangul names: phonetic rule fixes + flag/type + LightGBM ranker | 0.964 | ~0.95 |
+| v4 | Hangul names: pre-score features removed, pinyin/exception phonetic keys, simpler trees | **0.990** | (pending) |
 
 See [docs/VERSIONS.en.md](docs/VERSIONS.en.md) for details.
 
@@ -37,10 +38,10 @@ open_data/
 │   │   └── model/                   baseline_lib.py, rf.pkl, phonetic.py, hangul_matcher.py
 │   ├── submit_v2.zip            v2 submission file
 │   └── experiments/             eval_baseline.py (v1 validation), eval_v2.py, analyze_errors.py (error analysis)
-└── v3/                          Version 3: Hangul LightGBM ranker
+├── v3/                          Version 3: Hangul LightGBM ranker
     ├── train.py                 Cross-validation + final model training
-    ├── colab_v3.ipynb           Train, validate and build the submission in Colab
-    ├── colab_v3.zip             Code bundle to upload to Colab
+│   ├── colab_v3.ipynb           Train, validate and build the submission in Colab (upload-based; prefer the v4 notebook)
+│   ├── colab_v3.zip             Code bundle to upload to Colab
     ├── submit/                  Submission code
     │   ├── script.py                Inference entry point
     │   ├── requirements.txt
@@ -52,8 +53,11 @@ open_data/
     │       ├── hangul_ranker.txt    Trained LightGBM ranker
     │       └── hangul_tables.json   Flag and vessel-type mapping tables learned from train
     ├── submit_v3.zip            v3 submission file
-    └── experiments/
-        └── eval_v3.py               v3 end-to-end validation + row-independence test
+│   └── experiments/             eval_v3.py, analyze_errors.py (v3 error analysis)
+└── v4/                          Version 4: ranker improvements (same layout as v3)
+    ├── train.py, colab_v4.ipynb, colab_v4.zip, submit_v4.zip
+    ├── submit/                  script.py, requirements.txt, model/ (phonetic.py, hangul_ranker.py, trained model)
+    └── experiments/             eval_v4.py, analyze_errors.py
 ```
 
 Download the data from the DACON competition page and place `train.csv`, `vessel_catalog.csv` and `sample_submission.csv` in `dacon/data/`.
@@ -75,13 +79,13 @@ On macOS, if LightGBM cannot find `libomp.dylib`, point it to the copy bundled w
 export DYLD_FALLBACK_LIBRARY_PATH=$PWD/.venv/lib/python3.11/site-packages/sklearn/.dylibs
 ```
 
-To run on Colab, open `v3/colab_v3.ipynb` and upload `dacon/open.zip` and `v3/colab_v3.zip`.
+To run on Colab, put `dacon/open.zip` and `v4/colab_v4.zip` in a Google Drive folder `My Drive/dacon_vessel/`, open `v4/colab_v4.ipynb` and run the cells in order. The resulting `submit_v4.zip` is saved to the same Drive folder.
 
 ## Local validation
 
 ```bash
-.venv/bin/python v3/train.py --data dacon/data --out v3/submit/model   # train
-.venv/bin/python v3/experiments/eval_v3.py                                    # validate
+.venv/bin/python v4/train.py --data dacon/data --out v4/submit/model   # train
+.venv/bin/python v4/experiments/eval_v4.py                                    # validate
 ```
 
 - Holds out 20% of the training data and scores it, using two split schemes:

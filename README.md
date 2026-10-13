@@ -14,7 +14,8 @@
 |---|---|---|---|
 | v1 | 주최 측 베이스라인 (n-gram + RandomForest) | 0.429 | 약 0.4 |
 | v2 | 한글 선명: 톤수 범위 후보 + 발음 키 매칭 | 0.909 | (대기) |
-| v3 | 한글 선명: 발음 규칙 수정 + 국적·선종 + LightGBM 랭커 | **0.964** | **약 0.95** |
+| v3 | 한글 선명: 발음 규칙 수정 + 국적·선종 + LightGBM 랭커 | 0.964 | 약 0.95 |
+| v4 | 한글 선명: 사전 점수 피처 제거, 병음·예외 발음 키, 단순한 트리 | **0.990** | (대기) |
 
 자세한 내용은 [docs/VERSIONS.md](docs/VERSIONS.md) 참고.
 
@@ -37,10 +38,10 @@ open_data/
 │   │   └── model/                   baseline_lib.py, rf.pkl, phonetic.py, hangul_matcher.py
 │   ├── submit_v2.zip            v2 제출 파일
 │   └── experiments/             eval_baseline.py (v1 검증), eval_v2.py, analyze_errors.py (오답 분석)
-└── v3/                          버전 3: 한글 LightGBM 랭커
+├── v3/                          버전 3: 한글 LightGBM 랭커
     ├── train.py                 교차검증 + 최종 모델 학습
-    ├── colab_v3.ipynb           Colab에서 학습, 검증, 제출 파일 생성
-    ├── colab_v3.zip             Colab에 업로드할 코드 묶음
+│   ├── colab_v3.ipynb           Colab에서 학습, 검증, 제출 파일 생성 (업로드 방식, v4 노트북 권장)
+│   ├── colab_v3.zip             Colab에 업로드할 코드 묶음
     ├── submit/                  제출 코드
     │   ├── script.py                추론 진입점
     │   ├── requirements.txt
@@ -52,8 +53,11 @@ open_data/
     │       ├── hangul_ranker.txt    학습된 LightGBM 랭커
     │       └── hangul_tables.json   train에서 학습한 국적·선종 대응표
     ├── submit_v3.zip            v3 제출 파일
-    └── experiments/
-        └── eval_v3.py               v3 전체 검증 + 행 독립성 테스트
+│   └── experiments/             eval_v3.py, analyze_errors.py (v3 오답 분석)
+└── v4/                          버전 4: 랭커 개선 (구조는 v3와 같음)
+    ├── train.py, colab_v4.ipynb, colab_v4.zip, submit_v4.zip
+    ├── submit/                  script.py, requirements.txt, model/ (phonetic.py, hangul_ranker.py, 학습된 모델)
+    └── experiments/             eval_v4.py, analyze_errors.py
 ```
 
 데이터는 DACON 대회 페이지에서 받아 `dacon/data/`에 `train.csv`, `vessel_catalog.csv`, `sample_submission.csv`로 둔다.
@@ -75,13 +79,13 @@ macOS에서 LightGBM이 `libomp.dylib`를 찾지 못하면, scikit-learn에 들�
 export DYLD_FALLBACK_LIBRARY_PATH=$PWD/.venv/lib/python3.11/site-packages/sklearn/.dylibs
 ```
 
-Colab에서 돌리려면 `v3/colab_v3.ipynb`를 열고 `dacon/open.zip`과 `v3/colab_v3.zip`을 업로드한다.
+Colab에서 돌리려면 Google Drive의 `내 드라이브/dacon_vessel/` 폴더에 `dacon/open.zip`과 `v4/colab_v4.zip`을 넣고, `v4/colab_v4.ipynb`를 열어 셀을 차례로 실행한다. 결과 `submit_v4.zip`은 같은 드라이브 폴더에 저장된다.
 
 ## 로컬 검증
 
 ```bash
-.venv/bin/python v3/train.py --data dacon/data --out v3/submit/model   # 학습
-.venv/bin/python v3/experiments/eval_v3.py                                    # 검증
+.venv/bin/python v4/train.py --data dacon/data --out v4/submit/model   # 학습
+.venv/bin/python v4/experiments/eval_v4.py                                    # 검증
 ```
 
 - 학습 데이터의 20%를 떼어 채점한다. 분할 방식은 두 가지다.
