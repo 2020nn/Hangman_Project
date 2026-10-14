@@ -15,7 +15,8 @@ Given a single port call record, find the same vessel's `vessel_id` in the stand
 | v1 | Organizer baseline (n-gram + RandomForest) | 0.429 | ~0.4 |
 | v2 | Hangul names: tonnage-window candidates + phonetic-key matching | 0.909 | (pending) |
 | v3 | Hangul names: phonetic rule fixes + flag/type + LightGBM ranker | 0.964 | ~0.95 |
-| v4 | Hangul names: pre-score features removed, pinyin/exception phonetic keys, simpler trees | **0.990** | **~0.96** |
+| v4 | Hangul names: pre-score features removed, pinyin/exception phonetic keys, simpler trees | 0.990 | ~0.96 |
+| v5 | v4 + train memory (call sign, exact name + tonnage) | 0.990 (unseen vessels) / 0.995 (random) | (pending) |
 
 See [docs/VERSIONS.en.md](docs/VERSIONS.en.md) for details.
 
@@ -54,10 +55,13 @@ open_data/
     │       └── hangul_tables.json   Flag and vessel-type mapping tables learned from train
     ├── submit_v3.zip            v3 submission file
 │   └── experiments/             eval_v3.py, analyze_errors.py (v3 error analysis)
-└── v4/                          Version 4: ranker improvements (same layout as v3)
+├── v4/                          Version 4: ranker improvements (same layout as v3)
     ├── train.py, colab_v4.ipynb, colab_v4.zip, submit_v4.zip
     ├── submit/                  script.py, requirements.txt, model/ (phonetic.py, hangul_ranker.py, trained model)
-    └── experiments/             eval_v4.py, analyze_errors.py
+│   └── experiments/             eval_v4.py, analyze_errors.py
+└── v5/                          Version 5: v4 + train memory (train_memory.py)
+    ├── train.py, submit/, experiments/eval_v5.py
+    └── submit_v5.zip            (not in the repo: contains train call signs; rebuild with v5/train.py)
 ```
 
 Download the data from the DACON competition page and place `train.csv`, `vessel_catalog.csv` and `sample_submission.csv` in `dacon/data/`.

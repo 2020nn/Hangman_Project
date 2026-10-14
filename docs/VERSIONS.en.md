@@ -355,3 +355,52 @@ The v3 → v4 gain is +0.026 locally but about +0.01 on the leaderboard.
 
 **What this submission will confirm**
 - Whether the leaderboard improves over v3 (~0.95), and whether the gain is similar to the local gain (+0.026).
+
+---
+
+## v5 — Train memory (`v5/submit_v5.zip`)
+
+**Trigger**
+- The top six teams on the leaderboard scored **1.0**.
+- Name matching alone cannot reach 100%: some pairs, such as Ever Alliance / Ever Reliance, cannot be separated in principle.
+- → There must be another signal that pins down the answer.
+
+**What we found (structure of the training data)**
+- The same vessel is recorded year after year with **the same name, call sign and tonnage**.
+- The number of records per vessel **stops at exactly 4**: 1 record 3,173 vessels / 2: 628 / 3: 407 / 4: 1,643 / 5 or more: 0.
+  - This suggests the fifth and later records were taken out for the test set.
+- Call signs map one-to-one to vessels (0 exceptions).
+
+**Hypothesis**: many test records are other-year records of vessels already in train.
+
+**Correction of the v1 conclusion**
+- In v1 we concluded that the test set is mostly unseen vessels, because the baseline score (~0.4) was close to the group-split score (0.429).
+- But the baseline **has no way to remember vessels**, so its score is about the same whether or not the test set repeats training vessels.
+- That comparison could not tell the two cases apart, and we over-interpreted it.
+
+**What changed**
+1. Build "call sign → vessel" and "normalized name + gross tonnage → vessel" tables from train (`train_memory.json`).
+   - Only keys that point to a single vessel are kept: 5,851 call signs, 5,733 name + tonnage keys.
+2. For each test row, look up the call sign, then name + tonnage. If neither is found, predict with the v4 models.
+3. Rule check:
+   - The tables come only from the official training data.
+   - Each row is looked up on its own values, so row independence holds.
+   - train.csv is not available on the evaluation server, so the tables ship in `model/`.
+
+**Local results** (the memory is also rebuilt from each split's training part only)
+
+| Split | Vessels seen in training | Rows found in memory | Weighted score |
+|---|---|---|---|
+| random | 69.2% | 69.2% (all correct) | 0.992 → **0.995** |
+| group | 0% | 0% | 0.990 → 0.990 (same as v4) |
+
+- Passed the row-independence test. Rehearsal: 3,000 rows in 5 seconds.
+- The memory and the v5 zip contain raw training call signs, so they are **not committed to GitHub** (rebuild them with `v5/train.py`).
+
+**Leaderboard**: (pending)
+
+**What this submission will confirm**
+- If it jumps to around 1.0: the test set is mostly vessels already in train.
+  - → The only remaining task is the v4 model's quality on unseen vessels.
+- If it stays near v4 (~0.96): the test set really is unseen vessels.
+  - → Return to the original plan (frozen validation set, general transliteration ability).

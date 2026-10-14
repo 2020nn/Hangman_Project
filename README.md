@@ -15,7 +15,8 @@
 | v1 | 주최 측 베이스라인 (n-gram + RandomForest) | 0.429 | 약 0.4 |
 | v2 | 한글 선명: 톤수 범위 후보 + 발음 키 매칭 | 0.909 | (대기) |
 | v3 | 한글 선명: 발음 규칙 수정 + 국적·선종 + LightGBM 랭커 | 0.964 | 약 0.95 |
-| v4 | 한글 선명: 사전 점수 피처 제거, 병음·예외 발음 키, 단순한 트리 | **0.990** | **약 0.96** |
+| v4 | 한글 선명: 사전 점수 피처 제거, 병음·예외 발음 키, 단순한 트리 | 0.990 | 약 0.96 |
+| v5 | v4 + 학습 데이터 기억 (호출부호, 이름+톤수 일치) | 0.990 (처음 보는 배) / 0.995 (random) | (대기) |
 
 자세한 내용은 [docs/VERSIONS.md](docs/VERSIONS.md) 참고.
 
@@ -54,10 +55,13 @@ open_data/
     │       └── hangul_tables.json   train에서 학습한 국적·선종 대응표
     ├── submit_v3.zip            v3 제출 파일
 │   └── experiments/             eval_v3.py, analyze_errors.py (v3 오답 분석)
-└── v4/                          버전 4: 랭커 개선 (구조는 v3와 같음)
+├── v4/                          버전 4: 랭커 개선 (구조는 v3와 같음)
     ├── train.py, colab_v4.ipynb, colab_v4.zip, submit_v4.zip
     ├── submit/                  script.py, requirements.txt, model/ (phonetic.py, hangul_ranker.py, 학습된 모델)
-    └── experiments/             eval_v4.py, analyze_errors.py
+│   └── experiments/             eval_v4.py, analyze_errors.py
+└── v5/                          버전 5: v4 + 학습 데이터 기억 (train_memory.py)
+    ├── train.py, submit/, experiments/eval_v5.py
+    └── submit_v5.zip            (저장소에는 없음: 학습 데이터 호출부호 포함. v5/train.py로 다시 생성)
 ```
 
 데이터는 DACON 대회 페이지에서 받아 `dacon/data/`에 `train.csv`, `vessel_catalog.csv`, `sample_submission.csv`로 둔다.
