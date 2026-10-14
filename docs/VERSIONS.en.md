@@ -456,3 +456,33 @@ The v3 → v4 gain is +0.026 locally but about +0.01 on the leaderboard.
 **Expectation**
 - If test non-Hangul goes from about 98% to 99.9%, the metric rises by about **+0.005–0.006**, to about 0.97.
 - Most of the remaining gap to 1.0 is on the Hangul side (test Hangul about 96%).
+
+---
+
+## v7 — LLM re-ranking experiment (Colab T4, 2026-10-14)
+
+**Hypothesis**: public pretrained LLMs already know how loanwords and Chinese names are written in Korean, so they can fix unseen name patterns that 382 training vessels cannot teach.
+
+**Method** (`v7/llm_rerank.py`)
+- An LLM re-scores the v6 Hangul ranker's out-of-fold top-5 candidates.
+- Prompt: six "Korean → English" examples, then the record's Korean name. The LLM score is the mean log-probability of each candidate's English name as the continuation.
+- Final score = ranker score (log-softmax within the candidates) + w × LLM score
+- Two settings:
+  - `rules_v2`: phonetic rules from before error analysis. Ranker 96.75%, close to the test difficulty (~96%)
+  - `rules_v4`: the submitted rules
+
+**Results: Qwen2.5-7B-Instruct (4-bit), 1,169 rows** (few-shot vessels excluded)
+
+| Setting | Ranker only | w=0.25 | w=0.5 | **w=1.0** | w=2.0 | w=4.0 | LLM only | Top-5 ceiling |
+|---|---|---|---|---|---|---|---|---|
+| rules_v2 | 96.75% | 97.69% | 97.60% | **98.20%** | 98.12% | 98.12% | 95.72% | 98.80% |
+| rules_v4 | 99.32% | 99.57% | 99.57% | **99.57%** | 99.32% | 99.32% | 97.26% | 100% |
+
+- **+1.45 pp** in the test-like setting: about 70% of the errors fixable within the top 5 (2.05 pp) were fixed.
+- w=1.0 is best or near-best in both settings, and w=1–4 is stable.
+- Speed: about 0.64 s per row on a T4. In a 30-row check, 1.5B scored only 86.7% as LLM-only, far below 7B (97.3%).
+- Expected effect: test Hangul ~96% → ~97.5%, metric ~0.971 → ~0.981.
+
+**To solve before submitting**
+- The 15 GB 7B weights exceed the 10 GB zip limit → ship saved 4-bit weights (~5 GB, created on a Colab GPU).
+- Many Hangul test rows could hit the 20-minute limit → call the LLM only where the ranker is unsure, and reuse the shared prompt prefix for speed.
