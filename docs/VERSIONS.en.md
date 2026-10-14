@@ -397,9 +397,19 @@ The v3 → v4 gain is +0.026 locally but about +0.01 on the leaderboard.
 - Passed the row-independence test. Rehearsal: 3,000 rows in 5 seconds.
 - The memory and the v5 zip contain raw training call signs, so they are **not committed to GitHub** (rebuild them with `v5/train.py`).
 
-**Leaderboard**: (pending)
+**Leaderboard**: **0.966**, the same as v4 (2026-10-14).
 
-**What this submission will confirm**
+**What became certain**
+- The hypothesis was wrong: test vessels are almost never in train.
+  - Had they been, the memory would have fixed the rows v4 gets wrong (1.6% of non-Hangul rows in the random split) and the score would have risen.
+- We looked further for the signal behind 1.0, without success.
+  - The call-sign hash is not a plain hash of catalog values (vessel_id, name, ...). Seven algorithms were checked, including md5, sha1 and sha256.
+  - Tonnage follows no deterministic rule: record tonnage equals the catalog value in only about 53% of rows.
+  - Excluding training vessels from the candidates: 0.9894 → 0.9907 in vessel-grouped 5-fold CV over all rows, a small effect.
+- Measured with vessel-grouped CV over all rows, non-Hangul accuracy is **98.0%** (lower than the 98.8% used so far).
+  - Back-calculating from 0.966 gives a test Hangul accuracy of about 96%.
+
+**Criteria set before submitting**
 - If it jumps to around 1.0: the test set is mostly vessels already in train.
   - → The only remaining task is the v4 model's quality on unseen vessels.
 - If it stays near v4 (~0.96): the test set really is unseen vessels.
