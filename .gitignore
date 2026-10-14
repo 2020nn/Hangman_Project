@@ -14,3 +14,7 @@ output/
 # nor submission zips that contain it are committed (rebuild with vN/train.py)
 **/train_memory.json
 v5/submit_v5.zip
+
+# v7: LLM-experiment inputs/outputs contain train rows
+v7/colab_data/
+v7/colab_v7.zip
