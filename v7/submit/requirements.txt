@@ -1,0 +1,3 @@
+# Preinstalled on the evaluation image: torch, transformers, accelerate, lightgbm, rapidfuzz, Unidecode, pandas, numpy.
+# bitsandbytes is needed to load the 4-bit LLM weights in model/llm/.
+bitsandbytes>=0.46.1
