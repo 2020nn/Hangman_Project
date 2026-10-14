@@ -449,7 +449,9 @@ The v3 → v4 gain is +0.026 locally but about +0.01 on the leaderboard.
 - Non-Hangul has plenty of data (11,031 rows, 5,471 vessels) and no hand-written rules were added, so unlike the v4 Hangul rules the **overfitting risk is small**.
 - Passed the row-independence test. Rehearsal: 3,000 rows in 32 seconds (20-minute limit).
 
-**Leaderboard**: (pending)
+**Leaderboard**: **0.97144** (2026-10-14), matching the expectation (~0.97).
+- Taking non-Hangul as 99.9%, test Hangul accuracy is (0.97144 − 0.300) ÷ 0.7 ≈ **96%**.
+- About 3 pp below local Hangul (99.1–99.3%). Almost all of the remaining 0.029 gap to 1.0 is on the Hangul side.
 
 **Expectation**
 - If test non-Hangul goes from about 98% to 99.9%, the metric rises by about **+0.005–0.006**, to about 0.97.

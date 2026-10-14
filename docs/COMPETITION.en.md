@@ -209,4 +209,4 @@ Rules:
 | v3 | 10-13 | `v3/submit_v3.zip` | Hangul names: phonetic rule fixes + flag/type + LightGBM ranker (31 features). Non-Hangul: baseline RF | 0.964 / 0.986 | **~0.95** |
 | v4 | 10-13 | `v4/submit_v4.zip` | Hangul names: pre-score features removed from the ranker, pinyin / keep-R / TH-CH exception phonetic keys, num_leaves 7. Non-Hangul: baseline RF | 0.990 / 0.992 | **0.966** |
 | v5 | 10-14 | `v5/submit_v5.zip` | v4 + train memory: exact call sign → vessel, name + tonnage → vessel | 0.990 / 0.995 | 0.966 (same as v4) |
-| v6 | 10-14 | `v6/submit_v6.zip` | v4 Hangul ranker + **non-Hangul LightGBM ranker** (full-catalog OSA edit-distance search + tonnage-window search, 30 features) | 0.993 / 0.997 | (pending) |
+| v6 | 10-14 | `v6/submit_v6.zip` | v4 Hangul ranker + **non-Hangul LightGBM ranker** (full-catalog OSA edit-distance search + tonnage-window search, 30 features) | 0.993 / 0.997 | **0.97144** |
