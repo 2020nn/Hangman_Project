@@ -17,6 +17,7 @@
 | v3 | 한글 선명: 발음 규칙 수정 + 국적·선종 + LightGBM 랭커 | 0.964 | 약 0.95 |
 | v4 | 한글 선명: 사전 점수 피처 제거, 병음·예외 발음 키, 단순한 트리 | 0.990 | 0.966 |
 | v5 | v4 + 학습 데이터 기억 (호출부호, 이름+톤수 일치) | 0.990 (처음 보는 배) / 0.995 (random) | 0.966 (v4와 같음) |
+| v6 | v4 + 비한글 LightGBM 랭커 (카탈로그 전체 오타 검색) | **0.993** | (대기) |
 
 자세한 내용은 [docs/VERSIONS.md](docs/VERSIONS.md) 참고.
 
@@ -59,9 +60,13 @@ open_data/
     ├── train.py, colab_v4.ipynb, colab_v4.zip, submit_v4.zip
     ├── submit/                  script.py, requirements.txt, model/ (phonetic.py, hangul_ranker.py, 학습된 모델)
 │   └── experiments/             eval_v4.py, analyze_errors.py
-└── v5/                          버전 5: v4 + 학습 데이터 기억 (train_memory.py)
+├── v5/                          버전 5: v4 + 학습 데이터 기억 (train_memory.py)
     ├── train.py, submit/, experiments/eval_v5.py
-    └── submit_v5.zip            (저장소에는 없음: 학습 데이터 호출부호 포함. v5/train.py로 다시 생성)
+│   └── submit_v5.zip            (저장소에는 없음: 학습 데이터 호출부호 포함. v5/train.py로 다시 생성)
+└── v6/                          버전 6: v4 + 비한글 랭커
+    ├── train.py (한글), train_latin.py (비한글), submit_v6.zip
+    ├── submit/model/latin_ranker.py   비한글 후보 검색(OSA 편집 거리) + 피처 30개
+    └── experiments/eval_v6.py
 ```
 
 데이터는 DACON 대회 페이지에서 받아 `dacon/data/`에 `train.csv`, `vessel_catalog.csv`, `sample_submission.csv`로 둔다.

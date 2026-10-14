@@ -414,3 +414,43 @@ The v3 → v4 gain is +0.026 locally but about +0.01 on the leaderboard.
   - → The only remaining task is the v4 model's quality on unseen vessels.
 - If it stays near v4 (~0.96): the test set really is unseen vessels.
   - → Return to the original plan (frozen validation set, general transliteration ability).
+
+---
+
+## v6 — Non-Hangul LightGBM ranker (`v6/submit_v6.zip`)
+
+**Trigger**
+- Measured with vessel-grouped CV over all rows, non-Hangul accuracy was 98.3% (the RandomForest, unchanged since v1).
+- In **161 of the 186 errors (87%) the answer was not among the candidates at all**.
+  - Short names with typos: transposed letters (SOALNA ↔ Solana, MADODX ↔ Maddox), dropped letters (EALOR ↔ Ealdor, SEENA ↔ Serena)
+  - Tonnage 3–5% off
+  - The old retrieval (character 3-grams + nearest tonnage) cannot find these.
+
+**What changed** (non-Hangul names only; Hangul is unchanged from v4)
+
+| Item | v1–v5 | v6 |
+|---|---|---|
+| Retrieval | Exact name + 3-grams + nearest tonnage (up to 40) | + top 30 by **OSA edit distance over the whole catalog** (a transposition counts as one edit)<br>+ top 20 closest names within a 12% tonnage window |
+| Ranking | RandomForest, 10 features | **LightGBM ranker**, 30 features |
+| Features | Name n-grams, tonnage gap | OSA / Levenshtein / Jaro-Winkler / token similarities, rank within candidates, digits, tonnage gap / exact match / rank, flag and vessel-type agreement |
+
+**Local results**
+
+| | Non-Hangul accuracy (vessel-grouped 5-fold CV) | Candidate recall |
+|---|---|---|
+| RandomForest (v1–v5) | 98.31% | ~98.5% |
+| **v6 LightGBM ranker** | **99.92%** (99.8–100% per fold) | **99.98%** |
+
+| Split | Hangul | Non-Hangul | Weighted score |
+|---|---|---|---|
+| group | 99.1% | 98.8% → **99.96%** | 0.990 → **0.993** |
+| random | 99.6% | 98.4% → **99.96%** | 0.992 → **0.997** |
+
+- Non-Hangul has plenty of data (11,031 rows, 5,471 vessels) and no hand-written rules were added, so unlike the v4 Hangul rules the **overfitting risk is small**.
+- Passed the row-independence test. Rehearsal: 3,000 rows in 32 seconds (20-minute limit).
+
+**Leaderboard**: (pending)
+
+**Expectation**
+- If test non-Hangul goes from about 98% to 99.9%, the metric rises by about **+0.005–0.006**, to about 0.97.
+- Most of the remaining gap to 1.0 is on the Hangul side (test Hangul about 96%).

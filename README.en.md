@@ -17,6 +17,7 @@ Given a single port call record, find the same vessel's `vessel_id` in the stand
 | v3 | Hangul names: phonetic rule fixes + flag/type + LightGBM ranker | 0.964 | ~0.95 |
 | v4 | Hangul names: pre-score features removed, pinyin/exception phonetic keys, simpler trees | 0.990 | 0.966 |
 | v5 | v4 + train memory (call sign, exact name + tonnage) | 0.990 (unseen vessels) / 0.995 (random) | 0.966 (same as v4) |
+| v6 | v4 + non-Hangul LightGBM ranker (full-catalog typo search) | **0.993** | (pending) |
 
 See [docs/VERSIONS.en.md](docs/VERSIONS.en.md) for details.
 
@@ -59,9 +60,13 @@ open_data/
     ├── train.py, colab_v4.ipynb, colab_v4.zip, submit_v4.zip
     ├── submit/                  script.py, requirements.txt, model/ (phonetic.py, hangul_ranker.py, trained model)
 │   └── experiments/             eval_v4.py, analyze_errors.py
-└── v5/                          Version 5: v4 + train memory (train_memory.py)
+├── v5/                          Version 5: v4 + train memory (train_memory.py)
     ├── train.py, submit/, experiments/eval_v5.py
-    └── submit_v5.zip            (not in the repo: contains train call signs; rebuild with v5/train.py)
+│   └── submit_v5.zip            (not in the repo: contains train call signs; rebuild with v5/train.py)
+└── v6/                          Version 6: v4 + non-Hangul ranker
+    ├── train.py (Hangul), train_latin.py (non-Hangul), submit_v6.zip
+    ├── submit/model/latin_ranker.py   Non-Hangul retrieval (OSA edit distance) + 30 features
+    └── experiments/eval_v6.py
 ```
 
 Download the data from the DACON competition page and place `train.csv`, `vessel_catalog.csv` and `sample_submission.csv` in `dacon/data/`.
