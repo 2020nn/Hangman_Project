@@ -210,3 +210,4 @@ Rules:
 | v4 | 10-13 | `v4/submit_v4.zip` | Hangul names: pre-score features removed from the ranker, pinyin / keep-R / TH-CH exception phonetic keys, num_leaves 7. Non-Hangul: baseline RF | 0.990 / 0.992 | **0.966** |
 | v5 | 10-14 | `v5/submit_v5.zip` | v4 + train memory: exact call sign → vessel, name + tonnage → vessel | 0.990 / 0.995 | 0.966 (same as v4) |
 | v6 | 10-14 | `v6/submit_v6.zip` | v4 Hangul ranker + **non-Hangul LightGBM ranker** (full-catalog OSA edit-distance search + tonnage-window search, 30 features) | 0.993 / 0.997 | **0.97144** |
+| v7 | 10-14 | `v7/submit_v7.zip` (5.87 GB, not in the repo) | v6 + Qwen2.5-7B (4-bit) re-ranks the Hangul top 5 when the ranker's top-1 probability < 0.99 | Hangul 98.2% (test-like setting) | **~0.98** (first upload errored, cause unknown) |

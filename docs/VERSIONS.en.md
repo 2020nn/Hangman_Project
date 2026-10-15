@@ -486,3 +486,13 @@ The v3 → v4 gain is +0.026 locally but about +0.01 on the leaderboard.
 **To solve before submitting**
 - The 15 GB 7B weights exceed the 10 GB zip limit → ship saved 4-bit weights (~5 GB, created on a Colab GPU).
 - Many Hangul test rows could hit the 20-minute limit → call the LLM only where the ranker is unsure, and reuse the shared prompt prefix for speed.
+
+### v7 submission result
+
+- Package: built on a Colab T4 with `v7/colab_v7_build.ipynb`; 5.87 GB including the 4-bit 7B weights.
+- Rehearsal: 3,000 rows in 144 s (53 LLM calls), row independence passed, **worst case (3,000 Hangul rows) 5.2 min** (20-minute limit).
+- The first upload errored and the cause was not identified; a later run was scored normally.
+- **Leaderboard: ~0.98** (v6 0.97144).
+  - Taking non-Hangul as 99.9%, test Hangul went from ~96.0% to **~97.2%**.
+  - The gain matches the local experiment (+1.45 pp in the test-like setting) → this experiment design predicts the leaderboard well.
+- The remaining gap (~0.02 to 1.0) is still Hangul. Next candidates: transliteration features learned from the data (not rules written from errors), and hardening the LLM fallback.
