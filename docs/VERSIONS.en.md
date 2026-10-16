@@ -538,3 +538,34 @@ The v3 → v4 gain is +0.026 locally but about +0.01 on the leaderboard.
 **Leaderboard**: (pending). Expected ~0.986 (test Hangul ~98%).
 
 **Next**: the answer is in the top 5 100% of the time, so v8 + LLM re-ranking can reduce the remaining 1.18% further.
+
+---
+
+## v9 — Reverse transliteration, digit bug fix, renamed vessels (`v9/submit_v9.zip`)
+
+**Trigger**: out-of-fold analysis of v8 (`v9/experiments/analyze_v8.py`): 10 rows (4 vessels) in the submitted setting, 14 rows (6 vessels) in the test-like setting.
+- Numbered names: 제2 오션파이오니어 ↔ Ocean Pioneer No. 2, 두라7 ↔ Doola No. 7. The number comes first in Korean and last in English, which broke the left-to-right transliteration alignment.
+- Sibling names: Feng Xiu Hai / Feng Shou Hai, Ever Alliance / Ever Reliance, Glovis Courage / Crown
+- Non-Hangul, 9 rows (0.08%): mostly renamed vessels. Often only the operator prefix changes and the vessel's own name stays (HAFNIA MERLIN ↔ BW Merlin, BOW SUCCESS ↔ Fairchem Success).
+
+**What changed** (general principles, not per-vessel rules)
+
+| Change | Content | Effect (test-like setting, Hangul 5-fold) |
+|---|---|---|
+| Reverse transliteration | An English → Korean-jamo model also learned with EM; its probability added as features | 98.82% → 99.16% |
+| Numbers out of transliteration | Digits and 제/No. are removed from transliteration; the digit feature compares them | Fixed 제2 오션파이오니어 |
+| **Digit-match bug fix** | The phonetic keys collapse repeated characters, which turned "11" into "1" (since v2). Digits now come straight from the name | 99.16% → **99.50%** |
+| Non-Hangul: renamed vessels | Vessels sharing a name word within 3% tonnage are added as candidates; four shared-word features | 99.92% → 99.93%, candidate recall 100% |
+
+**Local results**
+
+| | Hangul 5-fold (submitted rules) | Hangul 5-fold (test-like) | group split | random split |
+|---|---|---|---|---|
+| v8 | 99.16% | 98.82% | 0.9999 | 0.9999 |
+| **v9** | **99.50%** | **99.50%** | 0.9935 | **1.0000** |
+
+- The 2 rows v9 misses in the group split are both 마스그라치 (Marsgracht / Maasgracht, sibling names with the same flag and type); v8 got it right by chance. The 5-fold CV over all 1,191 rows is more reliable than one 216-row group split.
+- Non-Hangul is 100% in both splits.
+- Passed the row-independence test. Rehearsal: 3,000 rows in 86 s; worst case (3,000 Hangul rows) about 6 min. Zip 1.2 MB.
+
+**Leaderboard**: (pending)

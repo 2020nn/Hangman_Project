@@ -20,6 +20,7 @@ Given a single port call record, find the same vessel's `vessel_id` in the stand
 | v6 | v4 + non-Hangul LightGBM ranker (full-catalog typo search) | 0.993 | 0.97144 |
 | v7 | v6 + LLM re-ranking (Qwen2.5-7B, 4-bit) only when the ranker is unsure | 98.2% (Hangul, test-like setting) | ~0.98 |
 | v8 | v6 + transliteration model learned from the data (retrieval + ranker features), no LLM | 98.8% (Hangul, test-like setting) / 0.9999 (group) | (pending) |
+| v9 | v8 + reverse transliteration, digit-match bug fix, renamed-vessel handling | 99.5% (Hangul, test-like setting) / 0.9935 (group) | (pending) |
 
 See [docs/VERSIONS.en.md](docs/VERSIONS.en.md) for details.
 
