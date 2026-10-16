@@ -213,4 +213,4 @@ Rules:
 | v7 | 10-14 | `v7/submit_v7.zip` (5.87 GB, not in the repo) | v6 + Qwen2.5-7B (4-bit) re-ranks the Hangul top 5 when the ranker's top-1 probability < 0.99 | Hangul 98.2% (test-like setting) | **~0.98** (first upload errored, cause unknown) |
 | v8 | 10-16 | `v8/submit_v8.zip` (1.1 MB) | v6 + learned transliteration model (jamo → English spelling, EM) for retrieval and ranker features. No LLM | 0.9999 / 0.9999 (Hangul in the test-like setting 98.8%) | (pending) |
 | v9 | 10-16 | `v9/submit_v9.zip` (1.2 MB) | v8 + reverse transliteration, numbers kept out of transliteration, digit-match bug fix, renamed non-Hangul vessels | 0.9935 / 1.0000 (Hangul in the test-like setting 99.5%) | (pending) |
-| v10 | 10-16 | `v10/submit_v10.zip` (1.2 MB) | v9 + augmented training with tonnage-free Hangul copies, 50 spelling candidates without tonnage | 1.0000 / 1.0000 | (pending) |
+| v10 | 10-16 | `v10/submit_v10.zip` (1.2 MB) | v9 + augmented training with tonnage-free Hangul copies, 50 spelling candidates without tonnage | 1.0000 / 1.0000 | **0.990** |

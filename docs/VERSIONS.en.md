@@ -584,4 +584,4 @@ The v3 → v4 gain is +0.026 locally but about +0.01 on the leaderboard.
 
 **Result**: Hangul 5-fold 99.50% (98.24% without tonnage), group and random splits both 1.0000, row independence passed. Rehearsal: 3,000 rows in 58 s; worst case (3,000 Hangul rows without tonnage) 378 s.
 
-**Leaderboard**: (pending)
+**Leaderboard**: **0.990** (v7 ~0.98). Taking non-Hangul as 100%, test Hangul is about 98.6%, still about 0.9 pp below local (99.5%).

@@ -21,7 +21,7 @@ Given a single port call record, find the same vessel's `vessel_id` in the stand
 | v7 | v6 + LLM re-ranking (Qwen2.5-7B, 4-bit) only when the ranker is unsure | 98.2% (Hangul, test-like setting) | ~0.98 |
 | v8 | v6 + transliteration model learned from the data (retrieval + ranker features), no LLM | 98.8% (Hangul, test-like setting) / 0.9999 (group) | (pending) |
 | v9 | v8 + reverse transliteration, digit-match bug fix, renamed-vessel handling | 99.5% (Hangul, test-like setting) / 0.9935 (group) | (pending) |
-| v10 | v9 + training on tonnage-free copies, wider retrieval without tonnage | Hangul 99.5% (98.2% without tonnage) / 1.0000 (group) | (pending) |
+| v10 | v9 + training on tonnage-free copies, wider retrieval without tonnage | Hangul 99.5% (98.2% without tonnage) / 1.0000 (group) | **0.990** |
 
 See [docs/VERSIONS.en.md](docs/VERSIONS.en.md) for details.
 
