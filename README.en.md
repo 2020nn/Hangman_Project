@@ -45,14 +45,8 @@ Today people match records to the catalog by hand. Automating it gives the port 
 | v9 | v8 + reverse transliteration | English → Korean model added; **digit-match bug fixed** ("11" was collapsed to "1"); renamed vessels with a new operator prefix | not recorded |
 | **v10** | v9 + **data augmentation** | Trained on tonnage-free copies of Hangul records (a case absent from the training data) | **0.990** |
 
-```mermaid
-xychart-beta
-    title "Leaderboard score (recorded versions)"
-    x-axis ["v3", "v4", "v6", "v7", "v10"]
-    y-axis "Score" 0.94 --> 1.0
-    line [0.95, 0.966, 0.97144, 0.98, 0.990]
-```
-The v1 baseline (~0.4) is left out because it is far below the axis range.
+![Leaderboard score by version](docs/score_progress.svg)
+v1 (~0.4) is far below the axis and drawn as a dashed segment. v2, v5, v8 and v9 are omitted (not recorded or unchanged).
 
 ## Final model (v10)
 
