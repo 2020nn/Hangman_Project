@@ -585,3 +585,12 @@ The v3 → v4 gain is +0.026 locally but about +0.01 on the leaderboard.
 **Result**: Hangul 5-fold 99.50% (98.24% without tonnage), group and random splits both 1.0000, row independence passed. Rehearsal: 3,000 rows in 58 s; worst case (3,000 Hangul rows without tonnage) 378 s.
 
 **Leaderboard**: **0.990** (v7 ~0.98). Taking non-Hangul as 100%, test Hangul is about 98.6%, still about 0.9 pp below local (99.5%).
+
+---
+
+## Wrap-up (2026-10-16)
+
+- **Final submission: v10 (leaderboard 0.990)**
+- Leaderboard by version: v1 ~0.4 → v3 ~0.95 → v4 0.966 → v6 0.97144 → v7 ~0.98 → **v10 0.990**
+- Unfinished experiment: v11 (12% tonnage cap). The project was wrapped up with v10 during its validation, so it was not trained or submitted (`v11/README.md`).
+- Open issue: about 1.4% of test Hangul rows. The gap between local validation (99.5%) and the back-calculated leaderboard value (~98.6%) was not explained.
