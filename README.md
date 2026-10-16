@@ -1,130 +1,138 @@
-# 선박 정보 매칭 — DACON 항만 문제해결 AI 기술 공모전
+# 흩어진 입출항 기록, 어느 배인지 찾아내기
 
 > English version: [README.en.md](README.en.md)
 
-항만 입출항 기록 한 행을 보고, 표준 선박 제원 카탈로그(78,595척)에서 같은 선박의 `vessel_id`를 찾는 모델이다.
+항만 입출항 기록 한 줄을 보고, 78,595척이 담긴 표준 선박 카탈로그에서 **같은 배 한 척**을 찾아내는 모델이다.
+DACON 「항만 문제해결을 위한 AI 기술 공모전」(해양수산부 주최, 울산항만공사·한국정보산업연합회 주관) 출전작.
 
-- 대회: https://dacon.io/competitions/official/236771
-- 평가: `0.7 × 한글 선명 정확도 + 0.3 × 비한글 선명 정확도`
-- 제출 마감: **2026-11-01**
+**최종 결과: 리더보드 0.990** (베이스라인 약 0.4에서 출발, 10번의 버전)
 
-## 현재 상태
+---
 
-| 버전 | 방법 | 로컬 점수 (처음 보는 선박) | 리더보드 |
+## 왜 이 문제인가
+
+항만에는 배가 드나들 때마다 입출항 기록이 쌓인다. 그런데 이 기록은 표준 선박 제원 카탈로그와 따로 관리되고, 같은 배도 다르게 적힌다.
+
+| 차이 | 입출항 기록 | 카탈로그 |
+|---|---|---|
+| 한글 ↔ 영문 | 글로비스 슈프림 | GLOVIS SUPREME |
+| 철자 오류 | TORM ADVENUTRER | TORM ADVENTURER |
+| 숫자 위치 | 제2 오션파이오니어 | Ocean Pioneer No. 2 |
+| 톤수 오차·빈칸 | 톤수 누락, 숫자 오차 | 이름이 같은 배가 여러 척 |
+
+지금은 사람이 기록을 하나씩 카탈로그와 맞춰 본다. 이 연결이 자동화되면 항만 데이터 통합, 품질 관리, 물동량 분석의 기초가 생기고, 확인되지 않은 새 기록에 유력한 후보를 추천해 담당자의 일을 줄일 수 있다.
+
+## 과제와 평가
+
+- **입력**: 입출항 기록 한 행 (선박명, 호출부호, 톤수, 국적, 선종)
+- **출력**: 카탈로그의 `vessel_id` 하나
+- **평가**: `0.7 × 한글 선박명 정확도 + 0.3 × 비한글 선박명 정확도`
+  - 한글 기록은 학습 데이터의 9.7%뿐이지만 점수의 70%를 차지한다. 한글 1행이 비한글 약 21행만큼의 가치다.
+- **제약**: 학습 데이터와 카탈로그만 사용, 테스트 행마다 독립적으로 예측, 추론 중 인터넷 없음, 20분 제한, 하루 3회 제출
+
+## 결과 한눈에 보기
+
+| 버전 | 모델 (학습 알고리즘) | 무엇을 개선했나 | 리더보드 |
 |---|---|---|---|
-| v1 | 주최 측 베이스라인 (n-gram + RandomForest) | 0.429 | 약 0.4 |
-| v2 | 한글 선명: 톤수 범위 후보 + 발음 키 매칭 | 0.909 | (대기) |
-| v3 | 한글 선명: 발음 규칙 수정 + 국적·선종 + LightGBM 랭커 | 0.964 | 약 0.95 |
-| v4 | 한글 선명: 사전 점수 피처 제거, 병음·예외 발음 키, 단순한 트리 | 0.990 | 0.966 |
-| v5 | v4 + 학습 데이터 기억 (호출부호, 이름+톤수 일치) | 0.990 (처음 보는 배) / 0.995 (random) | 0.966 (v4와 같음) |
-| v6 | v4 + 비한글 LightGBM 랭커 (카탈로그 전체 오타 검색) | 0.993 | 0.97144 |
-| v7 | v6 + 랭커가 애매할 때만 LLM(Qwen2.5-7B, 4bit) 재순위 | 98.2% (한글, 테스트와 비슷한 조건) | 약 0.98 |
-| v8 | v6 + 데이터에서 학습한 음역 모델 (후보 검색 + 랭커 피처), LLM 없음 | 98.8% (한글, 테스트와 비슷한 조건) / 0.9999 (group) | (대기) |
-| v9 | v8 + 반대 방향 음역, 숫자 비교 버그 수정, 이름이 바뀐 선박 처리 | 99.5% (한글, 테스트와 비슷한 조건) / 0.9935 (group) | (대기) |
-| v10 | v9 + 톤수 없는 복사본으로 증강 학습, 톤수 없을 때 넓은 후보 검색 | 한글 99.5% (톤수 없음 98.2%) / 1.0000 (group) | **0.990** |
+| v1 | 주최 측 베이스라인 (3-gram 검색 + RandomForest) | 출발점 측정. 한글은 사실상 톤수로만 맞힘 (한글 19%) | 약 0.4 |
+| v2 | 규칙 기반 발음 매칭 (학습 없음) | 한글·영문을 같은 자음 골격으로 비교 (스타크리퍼 = Star Clipper), 톤수로 후보 축소 | 미기록 |
+| v3 | **LightGBM LambdaRank** (한글) | 손으로 정한 점수식을 학습 모델로 교체, 국적·선종 일치 확률 추가 | 약 0.95 |
+| v4 | LightGBM (한글) | 모델이 기대던 사전 점수 피처 제거, 중국어 병음·예외 발음 규칙 | 0.966 |
+| v5 | v4 + 학습 데이터 조회표 | "테스트 배가 학습 데이터에 있다" 가설 검증 → 기각 | 0.966 |
+| v6 | LightGBM (한글 + **비한글**) | 카탈로그 전체 오타 검색(편집 거리)으로 비한글 98.3% → 99.9% | 0.97144 |
+| v7 | v6 + **LLM 재순위** (Qwen2.5-7B, 4bit) | 랭커가 애매할 때만 LLM이 상위 5개를 재판정 | 약 0.98 |
+| v8 | LightGBM + **학습된 음역 모델** (EM) | 한글→영문 표기 대응을 데이터에서 자동 학습, 후보 검색·피처에 사용 (LLM 없이 v7 이상) | 미기록 |
+| v9 | v8 + 반대 방향 음역 | 영문→한글 방향 모델 추가, **숫자 비교 버그 수정**("11"이 "1"로 합쳐지던 문제), 선사명만 바뀐 선박 처리 | 미기록 |
+| **v10** | v9 + **데이터 증강** | 톤수가 없는 한글 기록을 학습 데이터에 추가 (학습 데이터에는 0건이던 상황) | **0.990** |
 
-자세한 내용은 [docs/VERSIONS.md](docs/VERSIONS.md) 참고.
+```mermaid
+xychart-beta
+    title "리더보드 점수 (기록된 버전)"
+    x-axis ["v3", "v4", "v6", "v7", "v10"]
+    y-axis "점수" 0.94 --> 1.0
+    line [0.95, 0.966, 0.97144, 0.98, 0.990]
+```
+v1 베이스라인(약 0.4)은 축 범위 밖이라 그래프에서 뺐다.
+
+## 최종 모델 (v10) 구조
+
+```
+입출항 기록 1행
+  │
+  ├─ 한글 선박명
+  │   1. 후보 검색: 톤수 범위 + 발음 키 + 학습된 음역 철자 → 40~70척
+  │   2. 피처 37개: 발음·로마자 유사도, 음역 확률(양방향), 톤수 차이,
+  │      숫자 일치, 국적·선종 일치 확률
+  │   3. LightGBM LambdaRank → 1등 ─────────────────────────┐
+  │                                                         ├─→ vessel_id
+  └─ 영문 선박명                                              │
+      1. 후보 검색: 카탈로그 전체 OSA 편집 거리 + 톤수 범위       │
+         + 같은 고유 이름 단어 (선사명만 바뀐 경우)                │
+      2. 피처 34개 → 3. LightGBM LambdaRank → 1등 ─────────────┘
+```
+
+- 제출 파일 1.2MB, 3,000행 약 1분 (최악의 경우 6분), GPU 불필요
+- 로컬 검증 (선박 단위 5-fold, 처음 보는 배 기준): 한글 99.5%, 비한글 99.9%
+
+## 배운 것
+
+1. **검증 방식이 결과를 좌우한다.** 학습 데이터 오답을 보고 만든 규칙은 교차검증에서는 좋아 보였지만 리더보드에서는 일부만 효과가 있었다 (로컬 99.3% vs 테스트 약 96%). 그래서 "오답 분석 전 규칙"으로 테스트와 비슷한 난이도의 검증 조건을 따로 만들었고, 이 조건은 이후 v7의 리더보드 상승 폭을 맞게 예측했다.
+2. **데이터 누수는 조용히 들어온다.** v8에서 음역 점수를 그 선박을 이미 학습한 모델로 계산하자 랭커가 음역 점수를 과신해 정확도가 96%로 떨어졌다. 랭커 학습용 피처를 중첩 교차검증(out-of-fold)으로 만들어 해결했다 (96% → 98.8%).
+3. **규칙보다 데이터에서 배우게 한다.** 손으로 만든 발음 규칙(v2~v4) 대신 382쌍에서 EM으로 표기 대응을 학습하자, 처음 보는 이름에서 LLM(v7)보다도 나은 결과가 나왔다 (98.2% → 98.8%).
+4. **오답을 유형별로 나누면 다음 할 일이 보인다.** 남은 오답의 2/3가 "정답이 후보에 없음"이라는 것을 확인하고 나서야, 랭커가 아닌 후보 검색을 고쳐야 한다는 걸 알았다.
+5. **틀린 가설도 기록한다.** "테스트 배가 학습 데이터에 있다"(v5), 앙상블·단조 제약(v10 실험)은 효과가 없었다. 각 제출 전에 "어떤 점수면 무엇이 맞는지"를 정해 두어 실패한 제출에서도 정보를 얻었다.
+
+## 팀 참가
+
+팀 **SmallChallenge**로 참가했다. 팀원이 각자 독립적으로 모델을 만들어 제출하고, 점수가 가장 좋은 모델을 팀 대표로 밀어주는 방식이었다.
+
+- 이 저장소는 **내 개인 모델**의 전 과정이다. 최고 점수는 **0.990**(v10).
+- 팀 발표 자료: [docs/team_presentation.pdf](docs/team_presentation.pdf)
+  - 팀 대표 모델(후보 생성 → 특징 90개 → LightGBM 랭커 2개 앙상블)의 구조
+  - 데이터 분석 (오타는 빠짐·겹침·뒤바뀜 3종, 톤수 분포, 한글 표기 패턴)
+  - 팀원 모델에 공통으로 쓰인 LightGBM, Kanana Instruct(카카오), Qwen(알리바바) 소개
+
+## 문서
+
+| 문서 | 내용 |
+|---|---|
+| [docs/VERSIONS.md](docs/VERSIONS.md) | 버전마다 가설, 바꾼 것, 로컬 결과, 리더보드, 확인된 사실 (v1~v11) |
+| [docs/COMPETITION.md](docs/COMPETITION.md) | 대회 규칙, 평가, 서버 환경, 일정, 데이터 분석, 제출 기록 |
+| `vN/README.md` | 각 버전 폴더의 요약과 실행 방법 |
+
+영어판: [VERSIONS.en.md](docs/VERSIONS.en.md), [COMPETITION.en.md](docs/COMPETITION.en.md)
 
 ## 폴더 구조
 
 ```
-open_data/
-├── README.md / README.en.md     프로젝트 소개 (한국어 / 영어)
-├── CLAUDE.md                    Claude Code 작업 지침
-├── docs/
-│   ├── COMPETITION.md / .en.md  대회 규칙, 평가, 서버 환경, 일정, 데이터 분석, 제출 기록
-│   └── VERSIONS.md / .en.md     버전별 가설, 변경점, 결과, 확인된 사실
-├── dacon/                       DACON에서 받은 파일 (원본 그대로)
-│   ├── data/                    대회 데이터 (저장소에는 없음, 재배포 금지 규칙)
-│   ├── open.zip                 대회 데이터 원본 압축 파일 (저장소에는 없음)
-│   ├── baseline_submit/         v1: 주최 측 베이스라인 코드
-│   └── baseline_submit.zip      v1 제출 파일
-├── v2/                          버전 2: 한글 발음 키 매칭 (규칙 기반)
-│   ├── submit/                  제출 코드 (script.py, requirements.txt, model/)
-│   │   └── model/                   baseline_lib.py, rf.pkl, phonetic.py, hangul_matcher.py
-│   ├── submit_v2.zip            v2 제출 파일
-│   └── experiments/             eval_baseline.py (v1 검증), eval_v2.py, analyze_errors.py (오답 분석)
-├── v3/                          버전 3: 한글 LightGBM 랭커
-    ├── train.py                 교차검증 + 최종 모델 학습
-│   ├── colab_v3.ipynb           Colab에서 학습, 검증, 제출 파일 생성 (업로드 방식, v4 노트북 권장)
-│   ├── colab_v3.zip             Colab에 업로드할 코드 묶음
-    ├── submit/                  제출 코드
-    │   ├── script.py                추론 진입점
-    │   ├── requirements.txt
-    │   └── model/
-    │       ├── baseline_lib.py      베이스라인 후보 검색과 피처 (비한글 선명용)
-    │       ├── rf.pkl               베이스라인 RandomForest
-    │       ├── phonetic.py          발음 자음 골격 변환 (v3 버그 수정판)
-    │       ├── hangul_ranker.py     한글 후보 생성 + 피처 31개 + 랭커 추론
-    │       ├── hangul_ranker.txt    학습된 LightGBM 랭커
-    │       └── hangul_tables.json   train에서 학습한 국적·선종 대응표
-    ├── submit_v3.zip            v3 제출 파일
-│   └── experiments/             eval_v3.py, analyze_errors.py (v3 오답 분석)
-├── v4/                          버전 4: 랭커 개선 (구조는 v3와 같음)
-    ├── train.py, colab_v4.ipynb, colab_v4.zip, submit_v4.zip
-    ├── submit/                  script.py, requirements.txt, model/ (phonetic.py, hangul_ranker.py, 학습된 모델)
-│   └── experiments/             eval_v4.py, analyze_errors.py
-├── v5/                          버전 5: v4 + 학습 데이터 기억 (train_memory.py)
-    ├── train.py, submit/, experiments/eval_v5.py
-│   └── submit_v5.zip            (저장소에는 없음: 학습 데이터 호출부호 포함. v5/train.py로 다시 생성)
-└── v6/                          버전 6: v4 + 비한글 랭커
-    ├── train.py (한글), train_latin.py (비한글), submit_v6.zip
-    ├── submit/model/latin_ranker.py   비한글 후보 검색(OSA 편집 거리) + 피처 30개
-    └── experiments/eval_v6.py
+├── README.md / README.en.md
+├── docs/            버전 기록, 대회 정보, 팀 발표 자료
+├── dacon/           주최 측 제공 파일 (데이터는 재배포 금지라 저장소에 없음)
+├── v2/ … v10/       버전별 작업: submit/ (제출 코드), train*.py, experiments/ (검증·분석)
+└── v11/             미완성 실험 (톤수 차이 상한), 제출하지 않음
 ```
 
-데이터는 DACON 대회 페이지에서 받아 `dacon/data/`에 `train.csv`, `vessel_catalog.csv`, `sample_submission.csv`로 둔다.
-
-## 환경 설정
-
-평가 서버와 같은 버전을 맞춘다 (Python 3.11, [uv](https://docs.astral.sh/uv/) 사용).
+## 재현 방법
 
 ```bash
+# 1. 환경 (평가 서버와 같은 버전)
 uv venv --python 3.11 .venv
-uv pip install --python .venv/bin/python \
-  pandas==2.0.3 numpy==1.26.4 scipy==1.15.3 scikit-learn==1.5.2 joblib==1.5.2 \
-  threadpoolctl==3.7.0 lightgbm==4.6.0 rapidfuzz==3.14.3 Unidecode==1.4.0
+uv pip install --python .venv/bin/python pandas==2.0.3 numpy==1.26.4 scikit-learn==1.5.2 \
+  lightgbm==4.6.0 rapidfuzz==3.14.3 Unidecode==1.4.0
+
+# 2. 데이터: DACON에서 받아 dacon/data/에 train.csv, vessel_catalog.csv 배치
+
+# 3. 학습과 검증 (v10)
+.venv/bin/python v10/train.py --data dacon/data --out v10/submit/model
+.venv/bin/python v10/train_latin.py --data dacon/data --out v10/submit/model
+.venv/bin/python v10/experiments/eval_v10.py      # 전체 검증 + 행 독립성 테스트
 ```
 
-macOS에서 LightGBM이 `libomp.dylib`를 찾지 못하면, scikit-learn에 들어 있는 libomp를 연결한다 (Colab과 평가 서버에서는 필요 없음).
+macOS에서 LightGBM이 `libomp.dylib`를 못 찾으면: `export DYLD_FALLBACK_LIBRARY_PATH=$PWD/.venv/lib/python3.11/site-packages/sklearn/.dylibs`
 
-```bash
-export DYLD_FALLBACK_LIBRARY_PATH=$PWD/.venv/lib/python3.11/site-packages/sklearn/.dylibs
-```
+## 규칙 준수
 
-Colab에서 돌리려면 Google Drive의 `내 드라이브/dacon_vessel/` 폴더에 `dacon/open.zip`과 `v4/colab_v4.zip`을 넣고, `v4/colab_v4.ipynb`를 열어 셀을 차례로 실행한다. 결과 `submit_v4.zip`은 같은 드라이브 폴더에 저장된다.
-
-## 로컬 검증
-
-```bash
-.venv/bin/python v4/train.py --data dacon/data --out v4/submit/model   # 학습
-.venv/bin/python v4/experiments/eval_v4.py                                    # 검증
-```
-
-- 학습 데이터의 20%를 떼어 채점한다. 분할 방식은 두 가지다.
-  - `random`: 행을 무작위로 뗀다.
-  - `group`: 선박 단위로 뗀다.
-- **리더보드는 group 점수와 비슷하게 나온다.** 개선 여부는 group 점수로 판단한다.
-- 행 독립성 테스트도 함께 실행한다. 순서를 섞거나 한 행씩 실행해도 예측이 같아야 한다 (대회 규칙).
-
-## 제출 방법
-
-1. 새 버전 폴더 `vN/`을 만들고 제출 코드는 `vN/submit/`에 둔다. **이미 제출한 버전은 수정하지 않는다.**
-2. zip 최상위에 `script.py`, `requirements.txt`, `model/`만 들어가게 압축한다.
-   ```bash
-   cd vN/submit && zip -qr ../submit_vN.zip script.py requirements.txt model -x '*__pycache__*' '*.DS_Store'
-   ```
-3. 제출 전에 리허설한다.
-   - 빈 폴더에 zip을 풀고 `data/test.csv`, `data/vessel_catalog.csv`를 넣는다.
-   - `python script.py`를 실행해 `output/submission.csv`가 생성되는지 확인한다.
-   - 실행 오류가 나면 제출 1회가 차감되니 반드시 리허설한다.
-4. DACON에 제출한 뒤, [docs/COMPETITION.md](docs/COMPETITION.md)의 "제출 버전 관리" 표와 [docs/VERSIONS.md](docs/VERSIONS.md)를 갱신한다.
-
-## 꼭 지켜야 할 규칙 (요약)
-
-- 데이터는 `train.csv`와 `vessel_catalog.csv`만 쓴다. 외부 선박 데이터와 매핑표는 금지다.
-- 테스트의 각 행은 그 행의 값과 공식 데이터만으로 예측한다. 다른 테스트 행의 통계는 쓸 수 없다.
-- 추론 중에는 인터넷이 없다. 필요한 가중치는 `model/`에 넣는다.
-- 하루 3회 제출, 추론 20분 제한.
-
-전체 규칙은 [docs/COMPETITION.md](docs/COMPETITION.md) 참고.
+- 학습에는 `train.csv`와 `vessel_catalog.csv`만 사용했다. 외부 선박 데이터는 쓰지 않았다.
+- 모든 예측은 행 단위로 독립적이고, 매 버전 "순서 섞기, 한 행씩 실행" 테스트로 확인했다.
+- v7의 LLM은 공개 범용 가중치(Qwen2.5-7B-Instruct, Apache-2.0)를 미세조정 없이 사용했다.
+- 대회 데이터와 학습 데이터 원본 값을 담은 파일(호출부호 조회표 등)은 저장소에 올리지 않았다.

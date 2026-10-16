@@ -1,130 +1,136 @@
-# Vessel Matching — DACON Port Problem-Solving AI Competition
+# Which Ship Is This? Matching Messy Port Records to a Vessel Catalog
 
 > Korean version: [README.md](README.md)
 
-Given a single port call record, find the same vessel's `vessel_id` in the standard vessel catalog (78,595 vessels).
+Given one line of a port call record, find **the same ship** among the 78,595 vessels in a standard vessel catalog.
+Entry for the DACON *Port Problem-Solving AI Competition* (hosted by the Korean Ministry of Oceans and Fisheries, organized by Ulsan Port Authority and the Federation of Korean Information Industries).
 
-- Competition: https://dacon.io/competitions/official/236771
-- Metric: `0.7 × accuracy on Hangul vessel names + 0.3 × accuracy on non-Hangul names`
-- Submission deadline: **2026-11-01**
+**Final result: leaderboard 0.990** (from a ~0.4 baseline, over ten versions)
 
-## Current status
+---
 
-| Version | Method | Local score (unseen vessels) | Leaderboard |
+## Why this problem
+
+Every time a ship enters or leaves a Korean port, a record is filed. These records are kept separately from the standard vessel catalog, and the same ship is often written differently:
+
+| Difference | Port record | Catalog |
+|---|---|---|
+| Korean ↔ English script | 글로비스 슈프림 | GLOVIS SUPREME |
+| Typos | TORM ADVENUTRER | TORM ADVENTURER |
+| Number position | 제2 오션파이오니어 | Ocean Pioneer No. 2 |
+| Tonnage noise, blanks | Missing or rounded tonnage | Several ships share a name |
+
+Today people match records to the catalog by hand. Automating it gives the port a clean, integrated dataset for quality control and cargo-flow analysis, and lets staff review a short list of suggested ships instead of searching from scratch.
+
+## Task and metric
+
+- **Input**: one record (vessel name, call sign, tonnage, flag, vessel type)
+- **Output**: one catalog `vessel_id`
+- **Metric**: `0.7 × accuracy on Korean (Hangul) names + 0.3 × accuracy on other names`
+  - Hangul records are only 9.7% of the training data but carry 70% of the score: one Hangul row is worth about 21 others.
+- **Constraints**: only the provided train set and catalog; each test row predicted independently; no internet at inference; 20-minute limit; 3 submissions a day
+
+## Results at a glance
+
+| Version | Model (learning algorithm) | What improved | Leaderboard |
 |---|---|---|---|
-| v1 | Organizer baseline (n-gram + RandomForest) | 0.429 | ~0.4 |
-| v2 | Hangul names: tonnage-window candidates + phonetic-key matching | 0.909 | (pending) |
-| v3 | Hangul names: phonetic rule fixes + flag/type + LightGBM ranker | 0.964 | ~0.95 |
-| v4 | Hangul names: pre-score features removed, pinyin/exception phonetic keys, simpler trees | 0.990 | 0.966 |
-| v5 | v4 + train memory (call sign, exact name + tonnage) | 0.990 (unseen vessels) / 0.995 (random) | 0.966 (same as v4) |
-| v6 | v4 + non-Hangul LightGBM ranker (full-catalog typo search) | 0.993 | 0.97144 |
-| v7 | v6 + LLM re-ranking (Qwen2.5-7B, 4-bit) only when the ranker is unsure | 98.2% (Hangul, test-like setting) | ~0.98 |
-| v8 | v6 + transliteration model learned from the data (retrieval + ranker features), no LLM | 98.8% (Hangul, test-like setting) / 0.9999 (group) | (pending) |
-| v9 | v8 + reverse transliteration, digit-match bug fix, renamed-vessel handling | 99.5% (Hangul, test-like setting) / 0.9935 (group) | (pending) |
-| v10 | v9 + training on tonnage-free copies, wider retrieval without tonnage | Hangul 99.5% (98.2% without tonnage) / 1.0000 (group) | **0.990** |
+| v1 | Organizer baseline (3-gram retrieval + RandomForest) | Starting point. Hangul names were matched almost only by tonnage (19%) | ~0.4 |
+| v2 | Rule-based phonetic matching (no training) | Korean and English names compared as the same consonant skeleton (스타크리퍼 = Star Clipper); tonnage narrows the candidates | not recorded |
+| v3 | **LightGBM LambdaRank** (Hangul) | Hand-tuned score replaced by a learned ranker; flag and vessel-type agreement added | ~0.95 |
+| v4 | LightGBM (Hangul) | Removed a hand-made pre-score the model leaned on; Chinese pinyin and exception pronunciations | 0.966 |
+| v5 | v4 + lookup of training vessels | Tested "test ships also appear in train" → rejected | 0.966 |
+| v6 | LightGBM (Hangul + **non-Hangul**) | Typo-tolerant edit-distance search over the whole catalog: non-Hangul 98.3% → 99.9% | 0.97144 |
+| v7 | v6 + **LLM re-ranking** (Qwen2.5-7B, 4-bit) | The LLM re-judges the top 5 only when the ranker is unsure | ~0.98 |
+| v8 | LightGBM + **learned transliteration** (EM) | Korean → English spelling correspondences learned from the data, used for retrieval and features (beats v7 without an LLM) | not recorded |
+| v9 | v8 + reverse transliteration | English → Korean model added; **digit-match bug fixed** ("11" was collapsed to "1"); renamed vessels with a new operator prefix | not recorded |
+| **v10** | v9 + **data augmentation** | Trained on tonnage-free copies of Hangul records (a case absent from the training data) | **0.990** |
 
-See [docs/VERSIONS.en.md](docs/VERSIONS.en.md) for details.
+```mermaid
+xychart-beta
+    title "Leaderboard score (recorded versions)"
+    x-axis ["v3", "v4", "v6", "v7", "v10"]
+    y-axis "Score" 0.94 --> 1.0
+    line [0.95, 0.966, 0.97144, 0.98, 0.990]
+```
+The v1 baseline (~0.4) is left out because it is far below the axis range.
 
-## Project layout
+## Final model (v10)
 
 ```
-open_data/
-├── README.md / README.en.md     Project overview (Korean / English)
-├── CLAUDE.md                    Instructions for Claude Code
-├── docs/
-│   ├── COMPETITION.md / .en.md  Rules, metric, server environment, schedule, data analysis, submission log
-│   └── VERSIONS.md / .en.md     Hypothesis, changes, results and findings for each version
-├── dacon/                       Files provided by DACON (kept unchanged)
-│   ├── data/                    Competition data (not in the repo; redistribution is not allowed)
-│   ├── open.zip                 Original data archive (not in the repo)
-│   ├── baseline_submit/         v1: organizer baseline code
-│   └── baseline_submit.zip      v1 submission file
-├── v2/                          Version 2: Hangul phonetic-key matching (rule based)
-│   ├── submit/                  Submission code (script.py, requirements.txt, model/)
-│   │   └── model/                   baseline_lib.py, rf.pkl, phonetic.py, hangul_matcher.py
-│   ├── submit_v2.zip            v2 submission file
-│   └── experiments/             eval_baseline.py (v1 validation), eval_v2.py, analyze_errors.py (error analysis)
-├── v3/                          Version 3: Hangul LightGBM ranker
-    ├── train.py                 Cross-validation + final model training
-│   ├── colab_v3.ipynb           Train, validate and build the submission in Colab (upload-based; prefer the v4 notebook)
-│   ├── colab_v3.zip             Code bundle to upload to Colab
-    ├── submit/                  Submission code
-    │   ├── script.py                Inference entry point
-    │   ├── requirements.txt
-    │   └── model/
-    │       ├── baseline_lib.py      Baseline candidate retrieval and features (non-Hangul names)
-    │       ├── rf.pkl               Baseline RandomForest
-    │       ├── phonetic.py          Phonetic consonant-skeleton keys (v3 bug fixes)
-    │       ├── hangul_ranker.py     Hangul candidate generation + 31 features + ranker inference
-    │       ├── hangul_ranker.txt    Trained LightGBM ranker
-    │       └── hangul_tables.json   Flag and vessel-type mapping tables learned from train
-    ├── submit_v3.zip            v3 submission file
-│   └── experiments/             eval_v3.py, analyze_errors.py (v3 error analysis)
-├── v4/                          Version 4: ranker improvements (same layout as v3)
-    ├── train.py, colab_v4.ipynb, colab_v4.zip, submit_v4.zip
-    ├── submit/                  script.py, requirements.txt, model/ (phonetic.py, hangul_ranker.py, trained model)
-│   └── experiments/             eval_v4.py, analyze_errors.py
-├── v5/                          Version 5: v4 + train memory (train_memory.py)
-    ├── train.py, submit/, experiments/eval_v5.py
-│   └── submit_v5.zip            (not in the repo: contains train call signs; rebuild with v5/train.py)
-└── v6/                          Version 6: v4 + non-Hangul ranker
-    ├── train.py (Hangul), train_latin.py (non-Hangul), submit_v6.zip
-    ├── submit/model/latin_ranker.py   Non-Hangul retrieval (OSA edit distance) + 30 features
-    └── experiments/eval_v6.py
+One port record
+  │
+  ├─ Hangul name
+  │   1. Retrieval: tonnage window + phonetic keys + learned spellings → 40–70 vessels
+  │   2. 37 features: phonetic / romanized similarity, transliteration probability
+  │      (both directions), tonnage gap, digit match, flag and type agreement
+  │   3. LightGBM LambdaRank → top 1 ─────────────────────────┐
+  │                                                           ├─→ vessel_id
+  └─ Latin-script name                                        │
+      1. Retrieval: OSA edit distance over the whole catalog   │
+         + tonnage window + shared name words (renamed ships)  │
+      2. 34 features → 3. LightGBM LambdaRank → top 1 ─────────┘
 ```
 
-Download the data from the DACON competition page and place `train.csv`, `vessel_catalog.csv` and `sample_submission.csv` in `dacon/data/`.
+- 1.2 MB submission; 3,000 rows in about a minute (worst case 6 minutes); no GPU needed
+- Local validation (vessel-grouped 5-fold, unseen vessels): Hangul 99.5%, non-Hangul 99.9%
 
-## Setup
+## What I learned
 
-Match the evaluation server's versions (Python 3.11, using [uv](https://docs.astral.sh/uv/)).
+1. **The validation design decides what you believe.** Rules written after looking at training errors looked great in cross-validation but only partly carried over to the leaderboard (99.3% locally vs ~96% on test). I built a separate test-like setting using only the pre-analysis rules; it then predicted the v7 leaderboard gain correctly.
+2. **Leakage sneaks in quietly.** In v8, transliteration scores for the ranker's training rows came from a model that had already seen those vessels, so the ranker over-trusted them and accuracy fell to 96%. Nested out-of-fold features fixed it (96% → 98.8%).
+3. **Let the data teach the rules.** Replacing hand-written pronunciation rules (v2–v4) with correspondences learned by EM from 382 name pairs beat the LLM (v7) on unseen names (98.2% → 98.8%).
+4. **Splitting errors by type shows the next step.** Two thirds of the remaining errors had the answer missing from the candidates entirely, so retrieval, not the ranker, was what needed fixing.
+5. **Record the hypotheses that fail.** "Test ships appear in train" (v5), ensembles and monotone constraints (v10 experiments) changed nothing. Writing down before each submission which score would confirm what turned even failed submissions into information.
+
+## Team
+
+I competed as part of team **SmallChallenge**. Each member built and submitted their own model independently, and the team put forward the best-scoring one.
+
+- This repository is **my individual model**, end to end. My best score was **0.990** (v10).
+- Team presentation (Korean): [docs/team_presentation.pdf](docs/team_presentation.pdf)
+  - The team's representative model (candidate generation → 90 features → ensemble of two LightGBM rankers)
+  - Data analysis (typos are only deletions, duplications and swaps; tonnage distribution; Korean spelling patterns)
+  - The models shared across members' work: LightGBM, Kanana Instruct (Kakao), Qwen (Alibaba)
+
+## Documentation
+
+| Document | Content |
+|---|---|
+| [docs/VERSIONS.en.md](docs/VERSIONS.en.md) | For every version: hypothesis, changes, local results, leaderboard, findings (v1–v11) |
+| [docs/COMPETITION.en.md](docs/COMPETITION.en.md) | Rules, metric, server environment, schedule, data analysis, submission log |
+| `vN/README.md` | Summary and commands for each version folder |
+
+## Repository layout
+
+```
+├── README.md / README.en.md
+├── docs/            version log, competition notes, team presentation
+├── dacon/           organizer files (the data itself is not redistributable, so it is not in the repo)
+├── v2/ … v10/       one folder per version: submit/ (submission code), train*.py, experiments/
+└── v11/             unfinished experiment (tonnage cap), never submitted
+```
+
+## Reproduce
 
 ```bash
+# 1. Environment (same versions as the evaluation server)
 uv venv --python 3.11 .venv
-uv pip install --python .venv/bin/python \
-  pandas==2.0.3 numpy==1.26.4 scipy==1.15.3 scikit-learn==1.5.2 joblib==1.5.2 \
-  threadpoolctl==3.7.0 lightgbm==4.6.0 rapidfuzz==3.14.3 Unidecode==1.4.0
+uv pip install --python .venv/bin/python pandas==2.0.3 numpy==1.26.4 scikit-learn==1.5.2 \
+  lightgbm==4.6.0 rapidfuzz==3.14.3 Unidecode==1.4.0
+
+# 2. Data: download from DACON and place train.csv and vessel_catalog.csv in dacon/data/
+
+# 3. Train and validate (v10)
+.venv/bin/python v10/train.py --data dacon/data --out v10/submit/model
+.venv/bin/python v10/train_latin.py --data dacon/data --out v10/submit/model
+.venv/bin/python v10/experiments/eval_v10.py      # end to end + row-independence test
 ```
 
-On macOS, if LightGBM cannot find `libomp.dylib`, point it to the copy bundled with scikit-learn (not needed on Colab or the evaluation server).
+On macOS, if LightGBM cannot find `libomp.dylib`: `export DYLD_FALLBACK_LIBRARY_PATH=$PWD/.venv/lib/python3.11/site-packages/sklearn/.dylibs`
 
-```bash
-export DYLD_FALLBACK_LIBRARY_PATH=$PWD/.venv/lib/python3.11/site-packages/sklearn/.dylibs
-```
+## Rule compliance
 
-To run on Colab, put `dacon/open.zip` and `v4/colab_v4.zip` in a Google Drive folder `My Drive/dacon_vessel/`, open `v4/colab_v4.ipynb` and run the cells in order. The resulting `submit_v4.zip` is saved to the same Drive folder.
-
-## Local validation
-
-```bash
-.venv/bin/python v4/train.py --data dacon/data --out v4/submit/model   # train
-.venv/bin/python v4/experiments/eval_v4.py                                    # validate
-```
-
-- Holds out 20% of the training data and scores it, using two split schemes:
-  - `random`: rows are held out at random.
-  - `group`: whole vessels are held out.
-- **The leaderboard tracks the `group` score**, so use it to judge improvements.
-- The script also runs a row-independence test: shuffled order and single-row runs must give identical predictions (a competition rule).
-
-## How to submit
-
-1. Create a new version folder `vN/` with the submission code in `vN/submit/`. **Never modify a version that has already been submitted.**
-2. Zip it so that only `script.py`, `requirements.txt` and `model/` sit at the top level:
-   ```bash
-   cd vN/submit && zip -qr ../submit_vN.zip script.py requirements.txt model -x '*__pycache__*' '*.DS_Store'
-   ```
-3. Rehearse before submitting:
-   - Unzip into an empty folder and add `data/test.csv` and `data/vessel_catalog.csv`.
-   - Run `python script.py` and check that `output/submission.csv` is created.
-   - A runtime error still uses up one of the day's submissions, so always rehearse.
-4. After submitting on DACON, update the "Submission log" table in [docs/COMPETITION.en.md](docs/COMPETITION.en.md) and [docs/VERSIONS.en.md](docs/VERSIONS.en.md).
-
-## Key rules (summary)
-
-- Use only `train.csv` and `vessel_catalog.csv`. External vessel databases and mapping tables are not allowed.
-- Predict each test row from its own values and the official data only. Statistics over other test rows are not allowed.
-- There is no internet access during inference, so any weights must be included in `model/`.
-- 3 submissions per day; inference must finish within 20 minutes.
-
-For the full rules, see [docs/COMPETITION.en.md](docs/COMPETITION.en.md).
+- Only `train.csv` and `vessel_catalog.csv` were used for training; no external vessel data.
+- Every prediction is row-independent, checked in each version by shuffled-order and single-row runs.
+- The v7 LLM is a public general-purpose model (Qwen2.5-7B-Instruct, Apache-2.0), used without fine-tuning.
+- Competition data and files holding raw training values (e.g., the call-sign lookup) are not committed.
