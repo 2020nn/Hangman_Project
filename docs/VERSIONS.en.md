@@ -496,3 +496,45 @@ The v3 → v4 gain is +0.026 locally but about +0.01 on the leaderboard.
   - Taking non-Hangul as 99.9%, test Hangul went from ~96.0% to **~97.2%**.
   - The gain matches the local experiment (+1.45 pp in the test-like setting) → this experiment design predicts the leaderboard well.
 - The remaining gap (~0.02 to 1.0) is still Hangul. Next candidates: transliteration features learned from the data (not rules written from errors), and hardening the LLM fallback.
+
+---
+
+## v8 — Transliteration model learned from the data (`v8/submit_v8.zip`)
+
+**Trigger**: splitting v7's remaining errors (1.80% in the test-like setting) showed that **two thirds (1.20%) had the answer missing from the candidates entirely**. Re-ranking or fine-tuning an LLM that chooses among candidates cannot fix those. → Retrieval has to improve.
+
+**Hypothesis**: learning spelling correspondences **automatically** from the Hangul ↔ English pairs, instead of a person adding rules from errors, brings unseen names into the candidates.
+
+**Method** (`v8/submit/model/translit.py`)
+- Hangul is split into jamo (initial, vowel, final); the probability that each jamo is written as an English chunk (0–3 letters) is learned with the **EM algorithm**.
+  - Learned examples: ㄹ → r 58% / l 11%, ㅡ → no letters 100%, ㅊ → ch 65% — the rules once written by hand, found from the data.
+- Retrieval: generate the 20 most likely English spellings and add catalog vessels with close spellings, from the whole catalog and within the tonnage window.
+- Four ranker features: similarity to the generated spellings, the probability that the English name is the spelling of the Korean name (forward algorithm), and each one's gap to the best candidate.
+
+**Leakage problem and fix**
+- At first top-1 accuracy dropped (test-like 96.8% → 96.1%, submitted rules 99.3% → 96.0%).
+- Cause: transliteration scores for the ranker's training rows came from **a model that had already learned those vessels**, so the ranker over-trusted them.
+- Fix: the ranker's training rows get transliteration features from **a model that did not see their vessel** (vessel-grouped 5-fold inside the training data, nested CV). The final model is trained the same way.
+
+**Local results** (vessel-grouped 5-fold; the transliterator is also trained on each fold's training part only)
+
+| Setting | Variant | Answer among candidates | Answer in top 5 | Top-1 |
+|---|---|---|---|---|
+| Test-like (pre-analysis rules) | v6 | 98.82% | 98.82% | 96.81% |
+| | v7 (v6 + LLM) | 98.82% | 98.82% | 98.20% |
+| | **v8** | **100%** | **100%** | **98.82%** |
+| Submitted rules | v6 | 100% | 100% | 99.33% |
+| | v8 | 100% | 100% | 99.16% |
+
+| Split | Hangul | Non-Hangul | Weighted score |
+|---|---|---|---|
+| group | 99.1% → **100%** | 99.96% | 0.993 → **0.9999** |
+| random | 99.6% → **100%** | 99.96% | 0.997 → **0.9999** |
+
+- In the test-like setting it **beats v7 without an LLM**: learning from data generalizes to unseen name patterns.
+- The ranker's most-used feature is now the transliteration probability (`translit_logprob_minus_best`).
+- Passed the row-independence test. Rehearsal: 3,000 rows in 53 s; worst case (3,000 Hangul rows) 294 s. Zip 1.1 MB.
+
+**Leaderboard**: (pending). Expected ~0.986 (test Hangul ~98%).
+
+**Next**: the answer is in the top 5 100% of the time, so v8 + LLM re-ranking can reduce the remaining 1.18% further.
