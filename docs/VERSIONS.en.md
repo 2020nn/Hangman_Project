@@ -569,3 +569,19 @@ The v3 → v4 gain is +0.026 locally but about +0.01 on the leaderboard.
 - Passed the row-independence test. Rehearsal: 3,000 rows in 86 s; worst case (3,000 Hangul rows) about 6 min. Zip 1.2 MB.
 
 **Leaderboard**: (pending)
+
+---
+
+## v10 — Records without tonnage (`v10/submit_v10.zip`)
+
+**Trigger**: after v9 the leaderboard did not rise as much as local scores. Train has 0% missing tonnage among Hangul rows, so local validation never measured that case. Removing tonnage drops v9 from 99.50% to 96.22%.
+
+**Tried**
+- Ranker ensembles (5 seeds, mixed tree sizes): no effect (same 6 errors)
+- Monotone constraints (tonnage and digits, or all signals): no effect (same 6 errors) → the remaining errors come from a consistent judgement, not model variance
+- **Data augmentation**: tonnage-free copies of the Hangul training rows → without tonnage 96.22% → 97.82%, with tonnage unchanged at 99.50%
+- **Wider spelling retrieval without tonnage** (15 → 50 vessels) → 98.24%, candidate recall 98.49% → 98.91%
+
+**Result**: Hangul 5-fold 99.50% (98.24% without tonnage), group and random splits both 1.0000, row independence passed. Rehearsal: 3,000 rows in 58 s; worst case (3,000 Hangul rows without tonnage) 378 s.
+
+**Leaderboard**: (pending)
